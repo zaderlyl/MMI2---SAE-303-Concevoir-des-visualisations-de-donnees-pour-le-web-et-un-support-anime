@@ -545,3 +545,17 @@ body {
     background: rgba(25, 25, 25, 0.85);
 }
 #panneau[hidden] { display: none; }
+/* Le contenu du panneau : une colonne sur téléphone, plusieurs si l'écran est large */
+#panneau { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); column-gap: 20px; }
+#panneau > h2, #panneau > p { grid-column: 1 / -1; }
+#panneau > h2 { margin: 0; font-size: 1.1rem; }
+#panneau > p { margin: 8px 0 0; font-family: var(--mono); font-size: 0.8rem; color: var(--texte-doux); }
+
+.carte-ar { display: grid; gap: 6px; align-content: start; padding: 12px 0; border-top: 1px solid var(--bordure); }
+.carte-ar[data-etat="ok"] { --couleur-etat: var(--ok); }
+.carte-ar[data-etat="dry"] { --couleur-etat: var(--dry); }
+.carte-ar[data-etat="wet"] { --couleur-etat: var(--wet); }
+.carte-ar[data-etat="unknown"] { --couleur-etat: var(--unknown); }
+.carte-ar .vp-nom { font-size: 1.3rem; }
+.carte-ar .vp-latin { margin: 0; }
+.carte-ar .vp-valeur { font-size: 2rem; }

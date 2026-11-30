@@ -3,6 +3,9 @@
 const scene = document.querySelector('a-scene');
 const statut = document.querySelector('#statut');
 const panneau = document.querySelector('#panneau');
+// Les couleurs de la DA, lues dans style.css : un attribut A-Frame ne comprend pas var(--…)
+const styles = getComputedStyle(document.documentElement);
+const couleurDA = (nom) => styles.getPropertyValue(nom).trim();
 
 // A-Frame initialise la scène après le chargement du script : on attend qu'elle soit prête
 const scenePrete = new Promise((resoudre) => {
@@ -23,13 +26,12 @@ async function demarrerAR() {
     const systeme = scene.systems['mindar-image-system'];
     systeme.imageTargetSrc = pack.mind.file_url;
     systeme.start();
-    statut.textContent = 'Visez un tracker du jardin';
+    statut.textContent = 'Démarrage de la caméra…';
 }
 
 // Repère d'une ancre : origine au centre du tracker, largeur du tracker = 1, +Z sort du bois
 function creerAncre(cible) {
-    const notre = cible.tracker.slug === MON_TRACKER || cible.tracker.slug === 'fake-1'; // TEST, à retirer
-
+    const notre = cible.tracker.slug === MON_TRACKER;
     const ancre = document.createElement('a-entity');
     ancre.setAttribute('mindar-image-target', 'targetIndex: ' + cible.target_index);
 
@@ -39,10 +41,11 @@ function creerAncre(cible) {
     bandeau.setAttribute('position', '0 0.65 0');
     bandeau.setAttribute('color', notre ? '#2d4a3a' : '#191919');
     bandeau.setAttribute('opacity', 0.85);
-
+    bandeau.setAttribute('color', notre ? couleurDA('--foret') : couleurDA('--fond'));
     const texte = document.createElement('a-text');
     texte.setAttribute('value', sansAccents(notre ? cible.tracker.name : cible.tracker.group));
     texte.setAttribute('align', 'center');
+    texte.setAttribute('color', couleurDA('--texte'));
     texte.setAttribute('width', 0.95);
     texte.setAttribute('wrap-count', 30);
     texte.setAttribute('position', '0 0.65 0.01');
@@ -50,6 +53,7 @@ function creerAncre(cible) {
     ancre.append(bandeau, texte);
     ancre.addEventListener('targetFound', () => trackerTrouve(cible));
     ancre.addEventListener('targetLost', () => trackerPerdu(cible));
+    
     return ancre;
 }
 
@@ -145,7 +149,30 @@ function trackerPerdu(cible) {
 setInterval(() => {
     if (visible) afficherPlants(visible);
 }, DELAI_RAFRAICHISSEMENT);
+// ---------- Caméra : messages et sortie ----------
 
+scene.addEventListener('arReady', () => {
+    statut.textContent = 'Visez un tracker du jardin';
+});
+
+scene.addEventListener('arError', () => {
+    panneau.hidden = true;
+    statut.hidden = false;
+    statut.textContent = 'Caméra inaccessible : autorisez-la pour ce site (la page doit être en HTTPS).';
+});
+
+// En quittant la page (bouton retour du site ou du téléphone), on coupe la caméra
+window.addEventListener('pagehide', () => {
+    const systeme = scene.systems['mindar-image-system'];
+    // stop() plante si la caméra n'a jamais démarré (refusée, ou départ avant qu'elle s'allume)
+    if (systeme && systeme.video && systeme.video.srcObject) systeme.stop();
+});
+
+// Une page restaurée depuis le cache du navigateur (bouton précédent) a perdu sa caméra : on la recharge
+window.addEventListener('pageshow', (evenement) => {
+    if (evenement.persisted) location.reload();
+});
+// ---------- Caméra
 demarrerAR().catch((erreur) => {
     console.error(erreur);
     statut.textContent = 'Impossible de charger le mode AR. Vérifiez la connexion.';
