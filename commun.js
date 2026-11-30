@@ -117,3 +117,12 @@ function dureeAnimation() {
 function adoucir(t) {
     return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
+// ---------- 3D partagée par l'île du dashboard (scene3d.js) et le mode AR (ar.js) ----------
+// Le GLB ne stocke pas de normales, pour être plus léger (voir assets/low-poly/README.md) : on les calcule ici.
+// toNonIndexed() donne à chaque triangle ses propres sommets ; computeVertexNormals() leur donne alors
+// la normale de leur facette. Résultat : des facettes nettes, le style low-poly.
+function calculerNormalesPlates(objet) {
+    if (objet.geometry.getAttribute('normal')) return; // un modèle qui a déjà ses normales les garde
+    objet.geometry = objet.geometry.toNonIndexed();
+    objet.geometry.computeVertexNormals();
+}

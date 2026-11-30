@@ -28,8 +28,8 @@ async function demarrerAR() {
 
 // Repère d'une ancre : origine au centre du tracker, largeur du tracker = 1, +Z sort du bois
 function creerAncre(cible) {
-    const notre = cible.tracker.slug === MON_TRACKER;
-
+    const notre = cible.tracker.slug === MON_TRACKER || cible.tracker.slug === 'fake-1'; // TEST, à retirer
+    
     const ancre = document.createElement('a-entity');
     ancre.setAttribute('mindar-image-target', 'targetIndex: ' + cible.target_index);
 
@@ -46,7 +46,7 @@ function creerAncre(cible) {
     texte.setAttribute('width', 0.95);
     texte.setAttribute('wrap-count', 30);
     texte.setAttribute('position', '0 0.65 0.01');
-
+    if (notre) ancre.append(creerIle());
     ancre.append(bandeau, texte);
     return ancre;
 }
@@ -54,6 +54,25 @@ function creerAncre(cible) {
 // La police 3D d'A-Frame ne connaît que l'ASCII : « Crète » s'afficherait « Crte »
 function sansAccents(texte) {
     return texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[–—]/g, '-');
+}
+// L'île de Lilian, posée sur notre tracker seulement
+function creerIle() {
+    const ile = document.createElement('a-entity');
+    ile.setAttribute('gltf-model', 'assets/low-poly/ile-web.glb');
+    // Le modèle a son haut en +Y ; on le couche pour qu'il sorte du bois (+Z)
+    ile.setAttribute('rotation', '90 0 0');
+    // 2 unités de large dans Blender, on la ramène à 0,7 fois la largeur du tracker
+    ile.setAttribute('scale', '0.35 0.35 0.35');
+    // Le rocher descend à 1,45 sous l'herbe : on avance l'île pour qu'il ne traverse pas le tracker
+    ile.setAttribute('position', '0 0 0.5');
+
+    // Le GLB n'a pas de normales (voir assets/low-poly/README.md) : sans elles, l'île est noire
+    ile.addEventListener('model-loaded', (evenement) => {
+        evenement.detail.model.traverse((objet) => {
+            if (objet.isMesh) calculerNormalesPlates(objet);
+        });
+    });
+    return ile;
 }
 
 demarrerAR().catch((erreur) => {

@@ -151,14 +151,7 @@ function preparerModele(racine) {
     sphereMassif = boite.getBoundingSphere(new THREE.Sphere());
 }
 
-// Le GLB ne stocke pas de normales, pour être plus léger (voir assets/low-poly/README.md) : on les calcule ici.
-// toNonIndexed() donne à chaque triangle ses propres sommets ; computeVertexNormals() leur donne alors
-// la normale de leur facette. Résultat : des facettes nettes, le style low-poly.
-function calculerNormalesPlates(objet) {
-    if (objet.geometry.getAttribute('normal')) return; // un modèle qui a déjà ses normales les garde
-    objet.geometry = objet.geometry.toNonIndexed();
-    objet.geometry.computeVertexNormals();
-}
+
 
 // On recolore les sommets à chaque état : on garde à côté les couleurs de Lilian, accordées à la planche
 function garderCouleursOrigine(objet) {
