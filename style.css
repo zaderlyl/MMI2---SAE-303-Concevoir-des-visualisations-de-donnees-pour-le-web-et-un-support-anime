@@ -1,3 +1,10 @@
+/* ========== Polices, hébergées dans polices/ (licence SIL OFL, voir polices/README.md) ========== */
+/* Lora est une police « variable » : un seul fichier couvre toutes les graisses de 400 à 700 */
+@font-face { font-family: 'Lora'; font-style: normal; font-weight: 400 700; font-display: swap; src: url("polices/lora.woff2") format("woff2"); }
+@font-face { font-family: 'Lora'; font-style: italic; font-weight: 400 700; font-display: swap; src: url("polices/lora-italique.woff2") format("woff2"); }
+@font-face { font-family: 'DM Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url("polices/dm-mono-400.woff2") format("woff2"); }
+@font-face { font-family: 'DM Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url("polices/dm-mono-500.woff2") format("woff2"); }
+
 /* ========== Tokens : sombre, vert forêt, une couleur par état ========== */
 :root {
     --fond: #191919;
@@ -69,6 +76,19 @@ body {
 
 .entete h1 { margin: 0; font-size: 1.6rem; font-weight: 700; }
 .surtitre { margin-left: 10px; font-family: var(--mono); font-size: 0.72rem; font-weight: 400; color: var(--texte-doux); }
+
+/* Le rappel d'humidité de l'en-tête : seulement sur téléphone (sur ordinateur, la tuile Humidité le montre déjà) */
+.humidite-entete { display: none; margin: 0 0 0 auto; font-size: 1.15rem; font-weight: 700; color: var(--accent); }
+.humidite-entete::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 7px;
+    border-radius: 50%;
+    vertical-align: 2px;
+    background: currentColor;
+}
 
 .bouton-ar {
     flex: none;
@@ -248,13 +268,14 @@ body {
     position: relative;
     overflow: hidden;
     padding: 0;
-    touch-action: pan-y;
+    touch-action: pan-y; /* île SVG : le balayage horizontal change de plante, le geste vertical reste au navigateur */
     background: var(--tuile-scene);
 }
 
 #ile { display: block; width: 100%; height: 100%; }
-/* L'île 3D (scene3d.js) prend toute la tuile ; ses proportions suivent la tuile */
-#ile3d { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+/* L'île 3D (scene3d.js) prend toute la tuile ; ses proportions suivent la tuile.
+   Pas de touch-action ici : OrbitControls pose touch-action: none sur le canvas, pour garder tous les gestes. */
+#ile3d { display: block; width: 100%; height: 100%; }
 .en-3d #ile { display: none; }
 
 .legende { position: absolute; left: 14px; bottom: 12px; pointer-events: none; transition: opacity 0.4s; }
@@ -471,6 +492,7 @@ body {
     .entete { padding: 0 14px; }
     .entete h1 { font-size: 1.4rem; }
     .surtitre { display: none; }
+    .humidite-entete { display: block; }
 
     .tableau { display: block; padding: 0; }
     .colonne, .section-fiches { display: none; }

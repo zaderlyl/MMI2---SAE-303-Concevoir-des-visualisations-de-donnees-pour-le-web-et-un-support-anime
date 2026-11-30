@@ -8,7 +8,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const FICHIER_MODELE = 'assets/low-poly/7-ile-complete-water.glb';
+// Version allégée du modèle de Lilian (7-ile-complete-water.glb), voir assets/low-poly/README.md
+const FICHIER_MODELE = 'assets/low-poly/ile-web.glb';
 
 // La nappe d'eau monte dans le cône de l'île avec l'humidité. Paliers fournis par Lilian avec le modèle :
 // Y = hauteur de la nappe, E = échelle horizontale à cette hauteur, pour que l'eau épouse le cône.
@@ -93,6 +94,7 @@ async function demarrer() {
         // Pas une panne : l'île SVG est déjà là et reste en place
         console.warn('Île 3D indisponible, on garde l\'île SVG.', erreur.message);
         if (canvas) canvas.remove();
+        if (infoSurvol) infoSurvol.remove();
         return;
     }
     // tourneAuDoigt : le glisser fait tourner l'île, zoom.js ne s'en sert donc pas pour changer de plante
@@ -116,6 +118,9 @@ function preparerModele(racine) {
 
     ile = racine.getObjectByName('ile');
     if (!ile) throw new Error('objet "ile" absent du modèle');
+    racine.traverse((objet) => {
+        if (objet.isMesh) calculerNormalesPlates(objet);
+    });
     herbe = repererHerbe(ile); // avant d'accorder les couleurs : on reconnaît l'herbe à son vert d'origine
     garderCouleursOrigine(ile);
 
@@ -144,6 +149,15 @@ function preparerModele(racine) {
 
     const boite = new THREE.Box3().setFromObject(modele);
     sphereMassif = boite.getBoundingSphere(new THREE.Sphere());
+}
+
+// Le GLB ne stocke pas de normales, pour être plus léger (voir assets/low-poly/README.md) : on les calcule ici.
+// toNonIndexed() donne à chaque triangle ses propres sommets ; computeVertexNormals() leur donne alors
+// la normale de leur facette. Résultat : des facettes nettes, le style low-poly.
+function calculerNormalesPlates(objet) {
+    if (objet.geometry.getAttribute('normal')) return; // un modèle qui a déjà ses normales les garde
+    objet.geometry = objet.geometry.toNonIndexed();
+    objet.geometry.computeVertexNormals();
 }
 
 // On recolore les sommets à chaque état : on garde à côté les couleurs de Lilian, accordées à la planche
@@ -298,7 +312,6 @@ function installerRendu() {
         creerSoleil(),
     );
 
-    document.querySelector('#scene').classList.add('en-3d'); // cache l'île SVG (style.css)
     new ResizeObserver(ajusterTaille).observe(canvas);
     ajusterTaille();
     appliquerCadre(cadreDuMassif());
@@ -309,6 +322,10 @@ function installerRendu() {
     infoSurvol.className = 'info-survol';
     infoSurvol.hidden = true;
     canvas.after(infoSurvol);
+
+    // En tout dernier : on ne cache l'île SVG qu'une fois sûr que la 3D a démarré.
+    // Si une étape au-dessus échoue, demarrer() retire le canvas et le SVG est encore là.
+    document.querySelector('#scene').classList.add('en-3d');
     renderer.setAnimationLoop(rendreImage);
 }
 
@@ -626,6 +643,8 @@ function plantePointee(evenement) {
 
 // Sur ordinateur : une main au-dessus d'une plante, une main qui saisit ailleurs (l'île se fait tourner)
 function changerCurseur(evenement) {
+    // Au doigt, pointermove arrive aussi pendant qu'on fait tourner l'île : pas de survol au toucher
+    if (evenement.pointerType !== 'mouse') return;
     const plante = plantePointee(evenement);
     const cliquable = plante && plante !== codeCadre;
     canvas.style.cursor = cliquable ? 'pointer' : 'grab';

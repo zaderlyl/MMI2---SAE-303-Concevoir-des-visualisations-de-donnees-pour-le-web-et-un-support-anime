@@ -5,16 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Herbier connecté · T10 Nord-est</title>
     <link rel="icon" href="data:,">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,700;1,400;1,500&family=DM+Mono:wght@400;500&display=swap">
+    <!-- Les polices sont servies par le site lui-même (dossier polices/) : plus d'appel à Google Fonts -->
+    <link rel="preload" href="polices/lora.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="style.css">
-    <!-- three.js pour l'île 3D, version figée : la même que celle embarquée par A-Frame 1.5.0 en AR -->
+    <!-- three.js pour l'île 3D, version 0.158.0 (la même que celle embarquée par A-Frame 1.5.0 en AR).
+         Servi par le site (dossier vendor/) : si un CDN ne répond pas, l'import échouerait avec une erreur dans la console. -->
     <script type="importmap">
         {
             "imports": {
-                "three": "https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js",
-                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/"
+                "three": "./vendor/three/build/three.module.min.js",
+                "three/addons/": "./vendor/three/examples/jsm/"
             }
         }
     </script>
@@ -23,6 +23,8 @@
 
     <header class="entete">
         <h1><span id="zone">Chargement…</span> <span class="surtitre">Herbier connecté · <span id="numero">T10</span> · Jardin de l'IUT de Béziers</span></h1>
+        <!-- Sur téléphone, seul chiffre visible sans toucher l'île : l'humidité, dans la couleur de l'état -->
+        <p class="humidite-entete" aria-label="Humidité du sol"><span id="humidite-entete">—</span></p>
         <a class="bouton-ar" href="ar.html">Voir en AR</a>
     </header>
 

@@ -26,7 +26,8 @@ function lirePlants(plants) {
 
 // La dernière mesure d'un capteur donné, ou null si le plant n'en a pas
 function trouverMesure(plant, capteur) {
-    return plant.latest.find((mesure) => mesure.sensor === capteur) || null;
+    // Un plant sans aucune mesure peut arriver sans "latest" : on le traite comme une liste vide
+    return (plant.latest || []).find((mesure) => mesure.sensor === capteur) || null;
 }
 
 // "15 %", "11,1 °C", ou un tiret quand la sonde n'a rien envoyé

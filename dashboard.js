@@ -14,6 +14,7 @@ const elements = {
     fiches: document.querySelector('#fiches'),
     modeleFiche: document.querySelector('#modele-fiche'),
     enCeMoment: document.querySelector('#en-ce-moment'),
+    humiditeEntete: document.querySelector('#humidite-entete'),
     graduations: document.querySelector('.graduations'),
     aiguilleHeures: document.querySelector('#aiguille-heures'),
     aiguilleMinutes: document.querySelector('#aiguille-minutes'),
@@ -28,21 +29,34 @@ const PHRASES_ETAT = {
 };
 
 let derniereMiseAJour = null; // heure du dernier affichage réussi
+let lectureEnCours = false; // vrai pendant qu'on attend l'API
 
 async function afficherTableauDeBord() {
-    try {
-        const tracker = await lireApi('/ar/trackers/' + MON_TRACKER);
-        const plants = await lirePlants(tracker.plants);
+    // Si l'API met plus d'une minute à répondre, on n'empile pas une deuxième lecture par-dessus la première
+    if (lectureEnCours) return;
+    lectureEnCours = true;
 
-        afficherEntete(tracker);
-        afficherMassif(plants);
-        afficherFiches(plants);
-        afficherEnCeMoment(plants);
-        actualiserZoom(plants);
-        derniereMiseAJour = new Date();
+    // Le try ne protège que la lecture de l'API : c'est la seule panne qu'on sait expliquer à l'écran
+    let tracker;
+    let plants;
+    try {
+        tracker = await lireApi('/ar/trackers/' + MON_TRACKER);
+        plants = await lirePlants(tracker.plants);
     } catch (erreur) {
         afficherPanne();
+        return;
+    } finally {
+        lectureEnCours = false; // finally passe aussi après le return : la lecture suivante pourra partir
     }
+
+    // Les données sont là. Une erreur à partir d'ici serait un bug d'affichage, pas une panne d'API :
+    // on la laisse apparaître dans la console au lieu de la déguiser en « API injoignable ».
+    afficherEntete(tracker);
+    afficherMassif(plants);
+    afficherFiches(plants);
+    afficherEnCeMoment(plants);
+    actualiserZoom(plants);
+    derniereMiseAJour = new Date();
 }
 
 // "T10 · Nord-est" devient un surtitre "T10" et un grand titre "Nord-est"
@@ -64,6 +78,7 @@ function afficherMassif(plants) {
     const temperature = reference ? trouverMesure(reference, 'soil_temperature') : null;
 
     elements.humidite.textContent = formaterValeur(humidite, 0);
+    elements.humiditeEntete.textContent = formaterValeur(humidite, 0);
     elements.temperature.textContent = formaterValeur(temperature, 1);
 
     const zone = calculerZoneCommune(plants);
@@ -113,6 +128,7 @@ function afficherPanne() {
     document.body.dataset.etat = 'unknown';
     elements.zone.textContent = 'Hors ligne';
     elements.verdict.textContent = 'Données indisponibles';
+    elements.humiditeEntete.textContent = '—';
     reglerHorloge(null); // pas d'heure à montrer : les aiguilles disparaissent
     definirAlerte('Impossible de joindre l\'API du jardin. Nouvel essai dans une minute.');
     dessinerVueIle([], { humidite: null, temperature: null, etat: 'unknown' });
