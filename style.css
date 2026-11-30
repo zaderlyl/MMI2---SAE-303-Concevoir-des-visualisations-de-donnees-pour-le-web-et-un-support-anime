@@ -518,6 +518,8 @@ body {
    #ar crée son propre contexte d'empilement, sinon la vidéo passe derrière le fond de la page */
 #ar { position: fixed; inset: 0; overflow: hidden; isolation: isolate; }
 #ar a-scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* ar.html?simulation : un fond fixe à la place de la vidéo de la caméra */
+.simulation #ar { background: var(--tuile-scene); }
 /* Les commandes et le panneau passent devant la caméra : positionnés, et placés après #ar dans le HTML */
 .retour, #statut {
     position: fixed;

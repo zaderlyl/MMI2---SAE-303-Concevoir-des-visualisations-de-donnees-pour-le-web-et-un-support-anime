@@ -4,6 +4,10 @@
 const API = 'https://web-mmi2.iutbeziers.fr/~damien.marill/jardin-api';
 const MON_TRACKER = 't10-nord-est';
 const PACK = 'fake-pack'; // à remplacer par le vrai pack quand il sera annoncé
+// DÉVELOPPEMENT : le pack de test ne contient pas notre tracker. Ce marqueur du pack joue son rôle
+// (même île, mêmes mesures) pour tester l'AR en visant son image sur un écran.
+// À mettre à null quand le vrai pack sera annoncé.
+const TRACKER_SIMULE = 'fake-1';
 
 // Échelle des jauges d'humidité : les zones des espèces montent jusqu'à 25 %
 const HUMIDITE_MAX = 30;
