@@ -35,20 +35,21 @@ const PERIODE_FLOTTEMENT = 6000; // en ms, la même que l'animation CSS de l'îl
 const INCLINAISON_SECHE = 0.3; // en radians, environ 17° : la plante assoiffée penche
 const DUREE_CHUTE_GOUTTE = 1400; // en ms
 
-// Le rendu « gravure » : contour à l'encre, ombrage en trois tons, couleurs ramenées vers le papier
-const EPAISSEUR_CONTOUR = 1.5; // en pixels d'écran, la même à tous les niveaux de zoom
+// Le rendu « illustration » : contour fin, ombrage en trois tons doux, lumière chaude de fin de journée
+const EPAISSEUR_CONTOUR = 1.2; // en pixels d'écran, la même à tous les niveaux de zoom
 const ANGLE_ARETES = 35; // en degrés : on trace les arêtes de l'île plus vives que ça
-const DESATURATION = 0.6; // 0 : les couleurs de Lilian telles quelles, 1 : tout en gris
-const VERS_LE_PAPIER = 0.18; // on éclaircit un peu, comme une aquarelle sur la planche
-const TONS_OMBRAGE = [110, 190, 255]; // trois paliers de lumière, sans dégradé
+const DESATURATION = 0.2; // 0 : les couleurs de Lilian telles quelles, 1 : tout en gris
+const VERS_LA_LUMIERE = 0.06; // un voile chaud sur toutes les couleurs, pour les accorder entre elles
+const TONS_OMBRAGE = [125, 200, 255]; // trois paliers de lumière, comme des aplats peints
 
 const COULEUR_GIVRE = new THREE.Color('#ffffff');
 
 // Les couleurs viennent de style.css : une seule source pour la page et l'île
 const couleurCss = (nom) => new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue(nom).trim());
-const PAPIER = couleurCss('--papier');
+const LUMIERE = couleurCss('--lumiere');
 const ENCRE = couleurCss('--encre');
-const ALERTE = couleurCss('--alerte');
+const SEC = couleurCss('--dry');
+const HUMIDE = couleurCss('--wet');
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 600 / 520, 0.05, 50);
@@ -72,6 +73,13 @@ let zonesTactiles = []; // les boîtes invisibles que le rayon du toucher interr
 let codeCadre = null; // la plante cadrée, ou null pour le massif
 let animation = null; // le déplacement de caméra en cours
 let amplitude = AMPLITUDE_FLOTTEMENT;
+let codeSurvole = null; // la plante sous la souris, pour la mettre en avant
+let infoSurvol = null; // l'étiquette HTML accrochée au-dessus de la plante survolée
+
+// Montrer que les plantes se touchent : au survol, la plante grossit un peu, son contour s'éclaire
+// et une étiquette s'accroche au-dessus d'elle
+const GROSSISSEMENT_SURVOL = 0.06; // + 6 %
+const EPAISSEUR_SURLIGNAGE = 2.6; // le contour éclairé, en pixels
 
 // ---------- Démarrage ----------
 
@@ -146,7 +154,7 @@ function garderCouleursOrigine(objet) {
     for (let i = 0; i < couleurs.count; i++) {
         couleur.setRGB(couleurs.getX(i), couleurs.getY(i), couleurs.getZ(i));
         griser(couleur, DESATURATION);
-        couleur.lerp(PAPIER, VERS_LE_PAPIER);
+        couleur.lerp(LUMIERE, VERS_LA_LUMIERE);
         couleur.toArray(origine, i * 3);
     }
     objet.userData.couleursOrigine = origine;
@@ -200,6 +208,11 @@ const matiereContour = new THREE.ShaderMaterial({
     side: THREE.BackSide,
 });
 
+// La même coque, en plus épais et dans la couleur de la lumière : le contour d'une plante mise en avant
+const matiereSurlignage = matiereContour.clone(); // clone() copie aussi les uniforms : chacun garde les siens
+matiereSurlignage.uniforms.couleur.value = LUMIERE;
+matiereSurlignage.uniforms.epaisseur.value = EPAISSEUR_SURLIGNAGE;
+
 function creerContour(geometrie) {
     // Le modèle est en facettes plates : chaque triangle a ses propres sommets, donc ses propres normales.
     // Gonflée telle quelle, la coque se fendrait à chaque arête. On soude les sommets et on lisse les normales.
@@ -217,7 +230,7 @@ function creerContour(geometrie) {
 function creerAretes(geometrie) {
     const aretes = new THREE.LineSegments(
         new THREE.EdgesGeometry(geometrie, ANGLE_ARETES),
-        new THREE.LineBasicMaterial({ color: ENCRE, transparent: true, opacity: 0.35 }),
+        new THREE.LineBasicMaterial({ color: ENCRE, transparent: true, opacity: 0.25 }),
     );
     aretes.name = 'aretes';
     aretes.raycast = () => {};
@@ -248,7 +261,7 @@ function equiperPlante(objet) {
 
     const gouttes = new THREE.Group();
     const forme = new THREE.OctahedronGeometry(0.025);
-    const matiere = new THREE.MeshBasicMaterial({ color: ALERTE }); // un aplat vermillon, comme les autres alertes
+    const matiere = new THREE.MeshBasicMaterial({ color: HUMIDE }); // un aplat de la couleur « trop humide »
     for (const decalage of [-0.6, 0, 0.6]) {
         const goutte = new THREE.Mesh(forme, matiere);
         goutte.position.x = decalage * taille.x / 2;
@@ -263,6 +276,8 @@ function equiperPlante(objet) {
     objet.userData.gouttes = gouttes;
     objet.userData.hauteur = taille.y;
     objet.userData.inclinaisonVoulue = 0;
+    objet.userData.echelleBase = objet.scale.x;
+    objet.userData.grossissement = 0;
 }
 
 // ---------- Le rendu ----------
@@ -279,7 +294,7 @@ function installerRendu() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
     scene.add(
-        new THREE.HemisphereLight(PAPIER, '#8a8478', 1.6), // la lumière du papier au-dessus, une ombre grise dessous
+        new THREE.HemisphereLight('#cfe0c0', '#2a2a22', 1.3), // ciel vert pâle au-dessus, sous-bois sombre dessous
         creerSoleil(),
     );
 
@@ -289,6 +304,11 @@ function installerRendu() {
     appliquerCadre(cadreDuMassif());
     installerRotation();
     canvas.addEventListener('pointermove', changerCurseur);
+    canvas.addEventListener('pointerleave', () => montrerSurvol(null));
+    infoSurvol = document.createElement('p');
+    infoSurvol.className = 'info-survol';
+    infoSurvol.hidden = true;
+    canvas.after(infoSurvol);
     renderer.setAnimationLoop(rendreImage);
 }
 
@@ -308,7 +328,7 @@ function installerRotation() {
 }
 
 function creerSoleil() {
-    const soleil = new THREE.DirectionalLight('#ffffff', 2.4);
+    const soleil = new THREE.DirectionalLight(LUMIERE, 2.8); // soleil chaud, qui détache l'île du fond sombre
     soleil.position.set(-2, 4, 3); // en haut à gauche, comme la lumière de l'île SVG
     return soleil;
 }
@@ -319,6 +339,7 @@ function ajusterTaille() {
     if (largeur === 0 || hauteur === 0) return;
     renderer.setSize(largeur, hauteur, false);
     matiereContour.uniforms.resolution.value.set(largeur, hauteur);
+    matiereSurlignage.uniforms.resolution.value.set(largeur, hauteur);
     camera.aspect = largeur / hauteur;
     camera.updateProjectionMatrix();
     // Le cadre dépend des proportions de l'écran : on le recalcule (sauf pendant un zoom, qui y arrivera seul)
@@ -340,12 +361,23 @@ function rendreImage(maintenant) {
     if (controles.enabled) controles.update();
     else camera.lookAt(visee);
 
-    for (const objet of objetsParCode.values()) {
+    for (const [code, objet] of objetsParCode) {
         objet.rotation.z += (objet.userData.inclinaisonVoulue - objet.rotation.z) * (mouvement ? 0.05 : 1);
         if (objet.userData.gouttes.visible) faireTomberGouttes(objet, mouvement ? maintenant : 0);
+        mettreEnAvant(objet, code === codeSurvole, mouvement);
     }
+    placerInfoSurvol();
 
     renderer.render(scene, camera);
+}
+
+// La plante survolée grossit et son contour s'éclaire. En vue plante, rien : on sait déjà où l'on est.
+function mettreEnAvant(objet, survolee, mouvement) {
+    const enAvant = survolee && !codeCadre;
+    // L'échelle avance de 15 % vers la valeur voulue à chaque image : la plante grossit en douceur
+    objet.userData.grossissement += ((enAvant ? GROSSISSEMENT_SURVOL : 0) - objet.userData.grossissement) * (mouvement ? 0.15 : 1);
+    objet.scale.setScalar(objet.userData.echelleBase * (1 + objet.userData.grossissement));
+    objet.getObjectByName('contour').material = enAvant ? matiereSurlignage : matiereContour;
 }
 
 function faireTomberGouttes(objet, maintenant) {
@@ -375,6 +407,8 @@ function dessiner(plants, mesures) {
         objet.userData.inclinaisonVoulue = etat === 'dry' ? INCLINAISON_SECHE : 0;
         objet.userData.gouttes.visible = etat === 'wet';
         objet.userData.zone.userData.code = plant.code;
+        objet.userData.nom = plant.name; // pour l'étiquette de survol
+        objet.userData.etat = etat;
         objetsParCode.set(plant.code, objet);
         zonesTactiles.push(objet.userData.zone);
     }
@@ -412,12 +446,14 @@ function copieDe(nom, rang) {
         zone: copie.getObjectByName('zone'),
         gouttes: copie.getObjectByName('gouttes'),
         inclinaisonVoulue: 0,
+        grossissement: 0,
     };
     copie.userData.zone.userData = {};
 
     const [x, z] = EMPLACEMENTS_COPIES[copies.size % EMPLACEMENTS_COPIES.length];
     copie.position.set(x, hauteurDuSol(x, z, original.parent), z);
     copie.scale.setScalar(ECHELLE_COPIE);
+    copie.userData.echelleBase = ECHELLE_COPIE;
     copie.rotation.y = 1.3 + copies.size; // tournée : on ne voit pas tout de suite que c'est la même plante
     original.parent.add(copie);
     copies.set(cle, copie);
@@ -478,15 +514,17 @@ function colorerIle(mesures) {
             return;
         }
         if (!herbe[i]) return;
-        if (mesures.etat !== 'ok') couleur.lerp(couleurHerbe, 0.7);
+        // Même quand tout va bien : le vert de Lilian est ramené vers celui de la page
+        couleur.lerp(couleurHerbe, mesures.etat === 'ok' ? 0.55 : 0.7);
         if (froid) couleur.lerp(COULEUR_GIVRE, 0.5);
     });
 }
 
-// Un seul accent : la plante en difficulté (trop sèche ou trop humide) prend le vermillon
+// La plante en difficulté prend la couleur de son état : ambre si elle a soif, bleu si elle a trop d'eau
 function colorerPlante(objet, etat) {
     recolorer(objet, (couleur) => {
-        if (etat === 'dry' || etat === 'wet') couleur.lerp(ALERTE, 0.45);
+        if (etat === 'dry') couleur.lerp(SEC, 0.45);
+        if (etat === 'wet') couleur.lerp(HUMIDE, 0.3);
         if (etat === 'unknown') griser(couleur, 0.85);
     });
 }
@@ -589,7 +627,32 @@ function plantePointee(evenement) {
 // Sur ordinateur : une main au-dessus d'une plante, une main qui saisit ailleurs (l'île se fait tourner)
 function changerCurseur(evenement) {
     const plante = plantePointee(evenement);
-    canvas.style.cursor = plante && plante !== codeCadre ? 'pointer' : 'grab';
+    const cliquable = plante && plante !== codeCadre;
+    canvas.style.cursor = cliquable ? 'pointer' : 'grab';
+    montrerSurvol(cliquable ? plante : null);
+}
+
+// L'étiquette de la plante survolée : son nom et l'état de son sol
+function montrerSurvol(code) {
+    if (code === codeSurvole) return;
+    codeSurvole = code;
+    if (code === null) return;
+    const { nom, etat } = objetsParCode.get(code).userData;
+    const ligneEtat = document.createElement('small');
+    ligneEtat.textContent = LIBELLES_ETAT[etat];
+    infoSurvol.dataset.etat = etat;
+    infoSurvol.replaceChildren(nom, ligneEtat);
+}
+
+// À chaque image, l'étiquette suit le sommet de la plante à l'écran (l'île flotte et tourne)
+function placerInfoSurvol() {
+    const objet = codeSurvole && !codeCadre ? objetsParCode.get(codeSurvole) : null;
+    infoSurvol.hidden = !objet;
+    if (!objet) return;
+    // Le haut de la plante, ramené dans le repère de l'écran : x et y vont de -1 à 1
+    const sommet = objet.localToWorld(new THREE.Vector3(0, objet.userData.hauteur, 0)).project(camera);
+    infoSurvol.style.left = ((sommet.x + 1) / 2 * canvas.clientWidth) + 'px';
+    infoSurvol.style.top = ((1 - sommet.y) / 2 * canvas.clientHeight) + 'px';
 }
 
 demarrer();
