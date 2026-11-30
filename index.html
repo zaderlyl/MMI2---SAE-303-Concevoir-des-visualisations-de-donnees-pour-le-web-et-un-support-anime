@@ -5,16 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Herbier connecté · T10 Nord-est</title>
     <link rel="icon" href="data:,">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+    <!-- Les polices sont servies par le site lui-même (dossier polices/) : plus d'appel à Google Fonts -->
+    <link rel="preload" href="polices/lora.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="style.css">
-    <!-- three.js pour l'île 3D, version figée : la même que celle embarquée par A-Frame 1.5.0 en AR -->
+    <!-- three.js pour l'île 3D, version 0.158.0 (la même que celle embarquée par A-Frame 1.5.0 en AR).
+         Servi par le site (dossier vendor/) : si un CDN ne répond pas, l'import échouerait avec une erreur dans la console. -->
     <script type="importmap">
         {
             "imports": {
-                "three": "https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js",
-                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/"
+                "three": "./vendor/three/build/three.module.min.js",
+                "three/addons/": "./vendor/three/examples/jsm/"
             }
         }
     </script>
@@ -22,22 +22,41 @@
 <body class="dashboard" data-etat="unknown">
 
     <header class="entete">
-        <div class="titre">
-            <p class="surtitre">Herbier connecté · <span id="numero">T10</span></p>
-            <h1 id="zone">Chargement…</h1>
-            <p class="sous-titre">Jardin de l'IUT de Béziers</p>
-        </div>
+        <h1><span id="zone">Chargement…</span> <span class="surtitre">Herbier connecté · <span id="numero">T10</span> · Jardin de l'IUT de Béziers</span></h1>
+        <!-- Sur téléphone, seul chiffre visible sans toucher l'île : l'humidité, dans la couleur de l'état -->
+        <p class="humidite-entete" aria-label="Humidité du sol"><span id="humidite-entete">—</span></p>
         <a class="bouton-ar" href="ar.html">Voir en AR</a>
     </header>
 
-    <main>
-        <section class="planche" aria-labelledby="verdict">
-            <div id="scene" class="planche-ile">
+    <main class="tableau" aria-labelledby="verdict">
+
+        <!-- Colonne de gauche : l'heure et le sol -->
+        <div class="colonne colonne-gauche">
+            <section class="tuile horloge">
+                <h2 class="tuile-titre">Heure de Paris</h2>
+                <svg class="cadran" viewBox="0 0 100 100" aria-hidden="true">
+                    <g class="graduations"></g>
+                    <line id="aiguille-heures" class="aiguille aiguille-heures" x1="50" y1="50" x2="50" y2="28"/>
+                    <line id="aiguille-minutes" class="aiguille" x1="50" y1="50" x2="50" y2="16"/>
+                    <circle class="axe" cx="50" cy="50" r="3"/>
+                </svg>
+                <p class="horloge-heure" id="heure">—</p>
+                <p class="etiquette">dernière mesure</p>
+            </section>
+
+            <section class="tuile">
+                <h2 class="tuile-titre">Température du sol</h2>
+                <p class="grand-chiffre" id="temperature">—</p>
+            </section>
+        </div>
+
+        <!-- Au centre : l'île, et les plants en dessous -->
+        <div class="centre">
+            <div id="scene" class="tuile planche-ile">
                 <svg id="ile" viewBox="0 0 600 520" role="img" aria-label="Le massif et ses plants : touchez une plante pour la voir de près"></svg>
 
                 <p id="indice" class="indice" hidden>Touchez une plante</p>
-                <p id="resume" class="resume" aria-hidden="true"></p>
-                <p class="legende etiquette" aria-hidden="true">Fig. 00 · Le massif, vue de trois-quarts</p>
+                <p class="legende etiquette" aria-hidden="true">glisser pour tourner · toucher une plante</p>
 
                 <!-- La vue plante : affichée par zoom.js autour de la plante zoomée -->
                 <div id="vue-plante" class="vue-plante" hidden>
@@ -74,62 +93,55 @@
                 </div>
             </div>
 
-            <div class="planche-donnees">
-                <p class="etiquette">État du massif</p>
-                <h2 id="verdict" aria-live="polite">Lecture des sondes…</h2>
+            <section class="section-fiches" aria-labelledby="titre-fiches">
+                <h2 id="titre-fiches" class="sr-only">Les plants <span id="nombre-plants"></span></h2>
+                <div id="fiches" class="fiches"></div>
+            </section>
+        </div>
 
-                <p class="humidite">
-                    <span id="humidite" class="humidite-valeur">—</span>
-                    <span class="etiquette">Humidité du sol</span>
-                </p>
-
+        <!-- Colonne de droite : l'humidité et ce qui se passe -->
+        <div class="colonne colonne-droite">
+            <section class="tuile">
+                <h2 class="tuile-titre">Humidité du sol</h2>
+                <p class="humidite"><span id="humidite" class="humidite-valeur">—</span></p>
                 <div id="jauge-massif" class="jauge jauge-large" aria-hidden="true">
                     <span class="jauge-zone"></span>
                     <span class="jauge-repere"></span>
                 </div>
                 <p class="jauge-graduation" aria-hidden="true"><span>0 %</span><span>30 %</span></p>
                 <p id="zone-commune" class="note"></p>
+                <p id="verdict" class="verdict" aria-live="polite">Lecture des sondes…</p>
+            </section>
 
-                <dl class="mesures">
-                    <div>
-                        <dt class="etiquette">Température du sol</dt>
-                        <dd id="temperature">—</dd>
-                    </div>
-                    <div>
-                        <dt class="etiquette">Mesure de</dt>
-                        <dd id="heure">—</dd>
-                    </div>
-                </dl>
+            <section class="tuile">
+                <h2 class="tuile-titre">En ce moment</h2>
+                <ul id="en-ce-moment" class="en-ce-moment"></ul>
+            </section>
 
-                <p id="alerte" class="alerte" role="status" hidden></p>
-            </div>
-        </section>
-
-        <section class="section-fiches" aria-labelledby="titre-fiches">
-            <h2 id="titre-fiches" class="titre-section">Les plants <span id="nombre-plants"></span></h2>
-            <div id="fiches" class="fiches"></div>
-        </section>
+            <p class="note note-rafraichissement">Données de l'API du jardin, rafraîchies chaque minute.</p>
+            <p id="alerte" class="alerte" role="status" hidden></p>
+        </div>
     </main>
 
-    <footer class="pied">
-        Données de l'API du jardin, rafraîchies chaque minute.
-    </footer>
 
     <!-- Modèle d'une fiche : dashboard.js le clone pour chaque plant -->
     <template id="modele-fiche">
         <article class="fiche" tabindex="0">
-            <header class="fiche-entete">
-                <span class="fiche-numero"></span>
+            <svg class="fiche-vignette" viewBox="-60 -110 120 130" aria-hidden="true"></svg>
+            <div class="fiche-corps">
+                <header class="fiche-entete">
+                    <h3 class="fiche-nom"></h3>
+                    <span class="fiche-numero"></span>
+                </header>
+                <p class="fiche-espece"></p>
+                <p class="fiche-latin"></p>
+                <div class="jauge" aria-hidden="true">
+                    <span class="jauge-zone"></span>
+                    <span class="jauge-repere"></span>
+                </div>
+                <p class="fiche-zone"></p>
                 <span class="fiche-badge"></span>
-            </header>
-            <h3 class="fiche-nom"></h3>
-            <p class="fiche-espece"></p>
-            <p class="fiche-latin"></p>
-            <div class="jauge" aria-hidden="true">
-                <span class="jauge-zone"></span>
-                <span class="jauge-repere"></span>
             </div>
-            <p class="fiche-zone"></p>
         </article>
     </template>
 

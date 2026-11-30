@@ -13,24 +13,50 @@ const elements = {
     nombrePlants: document.querySelector('#nombre-plants'),
     fiches: document.querySelector('#fiches'),
     modeleFiche: document.querySelector('#modele-fiche'),
-    resume: document.querySelector('#resume'),
+    enCeMoment: document.querySelector('#en-ce-moment'),
+    humiditeEntete: document.querySelector('#humidite-entete'),
+    graduations: document.querySelector('.graduations'),
+    aiguilleHeures: document.querySelector('#aiguille-heures'),
+    aiguilleMinutes: document.querySelector('#aiguille-minutes'),
+};
+
+// Ce que dit chaque plant dans « En ce moment… », selon l'état de son sol
+const PHRASES_ETAT = {
+    ok: 'va bien',
+    dry: 'a soif',
+    wet: 'a les pieds dans l\'eau',
+    unknown: 'attend une mesure',
 };
 
 let derniereMiseAJour = null; // heure du dernier affichage réussi
+let lectureEnCours = false; // vrai pendant qu'on attend l'API
 
 async function afficherTableauDeBord() {
-    try {
-        const tracker = await lireApi('/ar/trackers/' + MON_TRACKER);
-        const plants = await lirePlants(tracker.plants);
+    // Si l'API met plus d'une minute à répondre, on n'empile pas une deuxième lecture par-dessus la première
+    if (lectureEnCours) return;
+    lectureEnCours = true;
 
-        afficherEntete(tracker);
-        afficherMassif(plants);
-        afficherFiches(plants);
-        actualiserZoom(plants);
-        derniereMiseAJour = new Date();
+    // Le try ne protège que la lecture de l'API : c'est la seule panne qu'on sait expliquer à l'écran
+    let tracker;
+    let plants;
+    try {
+        tracker = await lireApi('/ar/trackers/' + MON_TRACKER);
+        plants = await lirePlants(tracker.plants);
     } catch (erreur) {
         afficherPanne();
+        return;
+    } finally {
+        lectureEnCours = false; // finally passe aussi après le return : la lecture suivante pourra partir
     }
+
+    // Les données sont là. Une erreur à partir d'ici serait un bug d'affichage, pas une panne d'API :
+    // on la laisse apparaître dans la console au lieu de la déguiser en « API injoignable ».
+    afficherEntete(tracker);
+    afficherMassif(plants);
+    afficherFiches(plants);
+    afficherEnCeMoment(plants);
+    actualiserZoom(plants);
+    derniereMiseAJour = new Date();
 }
 
 // "T10 · Nord-est" devient un surtitre "T10" et un grand titre "Nord-est"
@@ -52,9 +78,8 @@ function afficherMassif(plants) {
     const temperature = reference ? trouverMesure(reference, 'soil_temperature') : null;
 
     elements.humidite.textContent = formaterValeur(humidite, 0);
+    elements.humiditeEntete.textContent = formaterValeur(humidite, 0);
     elements.temperature.textContent = formaterValeur(temperature, 1);
-    // La ligne de résumé, seule information affichée sur téléphone en dehors de l'île
-    elements.resume.textContent = elements.verdict.textContent + ' · ' + formaterValeur(humidite, 0);
 
     const zone = calculerZoneCommune(plants);
     remplirJauge(elements.jaugeMassif, humidite ? humidite.v : null, zone);
@@ -81,6 +106,7 @@ function calculerZoneCommune(plants) {
 }
 
 function afficherFraicheur(mesure) {
+    reglerHorloge(mesure && mesure.t ? mesure.t : null);
     if (!mesure || !mesure.t) {
         elements.heure.textContent = '—';
         definirAlerte('La sonde n\'a encore rien envoyé.');
@@ -102,9 +128,54 @@ function afficherPanne() {
     document.body.dataset.etat = 'unknown';
     elements.zone.textContent = 'Hors ligne';
     elements.verdict.textContent = 'Données indisponibles';
-    elements.resume.textContent = 'Données indisponibles';
+    elements.humiditeEntete.textContent = '—';
+    reglerHorloge(null); // pas d'heure à montrer : les aiguilles disparaissent
     definirAlerte('Impossible de joindre l\'API du jardin. Nouvel essai dans une minute.');
     dessinerVueIle([], { humidite: null, temperature: null, etat: 'unknown' });
+}
+
+// ---------- L'horloge : l'heure de Paris de la dernière mesure ----------
+
+// Les douze graduations du cadran, dessinées une seule fois
+function construireCadran() {
+    for (let i = 0; i < 12; i++) {
+        const graduation = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        const grande = i % 3 === 0; // 12, 3, 6 et 9 plus marquées
+        graduation.setAttribute('x1', 50);
+        graduation.setAttribute('y1', 7);
+        graduation.setAttribute('x2', 50);
+        graduation.setAttribute('y2', grande ? 15 : 12);
+        graduation.setAttribute('stroke-width', grande ? 2.5 : 1.2);
+        graduation.setAttribute('transform', 'rotate(' + i * 30 + ' 50 50)');
+        elements.graduations.append(graduation);
+    }
+}
+
+// formaterHeure donne déjà l'heure de Paris ("12:08") : on la réutilise pour placer les aiguilles
+function reglerHorloge(dateIso) {
+    const visible = dateIso !== null;
+    elements.aiguilleHeures.style.visibility = visible ? '' : 'hidden';
+    elements.aiguilleMinutes.style.visibility = visible ? '' : 'hidden';
+    if (!visible) return;
+    const [heures, minutes] = formaterHeure(dateIso).split(':').map(Number);
+    // L'aiguille des heures avance aussi avec les minutes : à 12:30, elle est entre le 12 et le 1
+    const angleHeures = (heures % 12) * 30 + minutes * 0.5;
+    elements.aiguilleHeures.setAttribute('transform', 'rotate(' + angleHeures + ' 50 50)');
+    elements.aiguilleMinutes.setAttribute('transform', 'rotate(' + minutes * 6 + ' 50 50)');
+}
+
+// ---------- En ce moment… : une phrase par plant ----------
+
+function afficherEnCeMoment(plants) {
+    elements.enCeMoment.replaceChildren(...plants.map((plant) => {
+        const etat = etatDuPlant(plant);
+        const ligne = document.createElement('li');
+        const nom = document.createElement('em');
+        nom.textContent = plant.name;
+        ligne.dataset.etat = etat;
+        ligne.append(nom, ' ' + PHRASES_ETAT[etat]);
+        return ligne;
+    }));
 }
 
 function definirAlerte(message) {
@@ -127,6 +198,7 @@ function creerFiche(plant, index) {
     fiche.dataset.code = plant.code;
     fiche.dataset.etat = etat;
     fiche.querySelector('.fiche-numero').textContent = numeroPlanche(index);
+    dessinerVignette(fiche.querySelector('.fiche-vignette'), plant);
     fiche.querySelector('.fiche-badge').textContent = LIBELLES_ETAT[etat];
     fiche.querySelector('.fiche-nom').textContent = plant.name;
     fiche.querySelector('.fiche-espece').textContent = plant.species.common_name;
@@ -139,10 +211,21 @@ function creerFiche(plant, index) {
     return fiche;
 }
 
+// La silhouette de l'espèce, tirée de ile.js : la même pour la vignette et pour l'île SVG
+function dessinerVignette(svg, plant) {
+    const silhouette = choisirSilhouette(plant);
+    const groupe = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    groupe.setAttribute('class', 'plant-' + silhouette.classe);
+    groupe.setAttribute('transform', 'scale(1.5)');
+    groupe.append(...silhouette.dessiner());
+    svg.replaceChildren(groupe);
+}
+
 // 0 devient "01" : le même numéro sur la fiche et sur l'île
 function numeroPlanche(index) {
     return String(index + 1).padStart(2, '0');
 }
 
+construireCadran();
 afficherTableauDeBord();
 setInterval(afficherTableauDeBord, DELAI_RAFRAICHISSEMENT);
