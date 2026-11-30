@@ -104,6 +104,30 @@ function remplirJauge(jauge, valeur, zone) {
     jauge.classList.toggle('sans-valeur', valeur === null);
 }
 
+// Remplit une carte de plante : la vue plante du dashboard ou une carte du panneau AR.
+// carte : l'élément qui contient les .vp-nom, .vp-valeur, .jauge… ; numero : sa place dans le massif (1, 2…)
+function remplirCartePlante(carte, plant, numero) {
+    const etat = etatDuPlant(plant);
+    const zone = plant.soil_status;
+    const humidite = trouverMesure(plant, 'soil_moisture');
+    const temperature = trouverMesure(plant, 'soil_temperature');
+    const remplir = (selecteur, texte) => { carte.querySelector(selecteur).textContent = texte; };
+
+    carte.dataset.etat = etat;
+    remplir('.vp-numero', String(numero).padStart(2, '0'));
+    remplir('.vp-espece', plant.species.common_name);
+    remplir('.vp-nom', plant.name);
+    remplir('.vp-latin', plant.species.scientific_name);
+    remplir('.vp-badge', LIBELLES_ETAT[etat]);
+    remplir('.vp-valeur', formaterValeur(humidite, 0));
+    remplir('.vp-zone', zone && zone.min !== null
+        ? 'Zone idéale de l\'espèce : ' + zone.min + ' à ' + zone.max + ' %'
+        : 'Zone idéale inconnue');
+    remplir('.vp-temperature', formaterValeur(temperature, 1));
+    remplir('.vp-heure', humidite && humidite.t ? formaterHeure(humidite.t) : '—');
+    remplirJauge(carte.querySelector('.jauge'), humidite ? humidite.v : null, zone);
+}
+
 // ---------- Animation partagée par le zoom SVG (ile.js) et le zoom 3D (scene3d.js) ----------
 
 const DUREE_ZOOM = 800; // en millisecondes

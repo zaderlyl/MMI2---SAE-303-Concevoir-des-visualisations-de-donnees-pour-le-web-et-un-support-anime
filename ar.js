@@ -29,7 +29,7 @@ async function demarrerAR() {
 // Repère d'une ancre : origine au centre du tracker, largeur du tracker = 1, +Z sort du bois
 function creerAncre(cible) {
     const notre = cible.tracker.slug === MON_TRACKER || cible.tracker.slug === 'fake-1'; // TEST, à retirer
-    
+
     const ancre = document.createElement('a-entity');
     ancre.setAttribute('mindar-image-target', 'targetIndex: ' + cible.target_index);
 
@@ -54,6 +54,12 @@ function creerAncre(cible) {
 // La police 3D d'A-Frame ne connaît que l'ASCII : « Crète » s'afficherait « Crte »
 function sansAccents(texte) {
     return texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[–—]/g, '-');
+}
+// Une carte de plante pour le panneau, à partir du modèle de ar.html
+function creerCarte(plant, numero) {
+    const carte = document.querySelector('#modele-carte').content.firstElementChild.cloneNode(true);
+    remplirCartePlante(carte, plant, numero);
+    return carte;
 }
 // L'île de Lilian, posée sur notre tracker seulement
 function creerIle() {

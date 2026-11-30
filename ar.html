@@ -24,7 +24,29 @@
     <a class="retour" href="index.html">← Tableau de bord</a>
     <p id="statut">Chargement…</p>
     <aside id="panneau" hidden></aside>
-
+    <!-- Le modèle d'une carte de plante : mêmes classes que la vue plante du dashboard,
+         remplie par remplirCartePlante (commun.js) -->
+    <template id="modele-carte">
+        <article class="carte-ar">
+            <p class="etiquette"><span class="vp-numero"></span> · <span class="vp-espece"></span></p>
+            <h3 class="vp-nom"></h3>
+            <p class="vp-latin"></p>
+            <span class="vp-badge"></span>
+            <div class="vp-humidite">
+                <span class="vp-valeur"></span>
+                <span class="etiquette">Humidité du sol</span>
+            </div>
+            <div class="jauge" aria-hidden="true">
+                <span class="jauge-zone"></span>
+                <span class="jauge-repere"></span>
+            </div>
+            <p class="vp-zone"></p>
+            <dl class="vp-details">
+                <div><dt class="etiquette">Température</dt><dd class="vp-temperature"></dd></div>
+                <div><dt class="etiquette">Mesure de</dt><dd class="vp-heure"></dd></div>
+            </dl>
+        </article>
+    </template>
     <script src="commun.js"></script>
     <script src="ar.js"></script>
 </body>
