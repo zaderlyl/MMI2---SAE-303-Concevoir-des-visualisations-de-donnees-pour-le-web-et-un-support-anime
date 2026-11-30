@@ -48,6 +48,8 @@ function creerAncre(cible) {
     texte.setAttribute('position', '0 0.65 0.01');
     if (notre) ancre.append(creerIle());
     ancre.append(bandeau, texte);
+    ancre.addEventListener('targetFound', () => trackerTrouve(cible));
+    ancre.addEventListener('targetLost', () => trackerPerdu(cible));
     return ancre;
 }
 
@@ -80,6 +82,69 @@ function creerIle() {
     });
     return ile;
 }
+// ---------- Le panneau : les plants du tracker visé ----------
+
+let visible = null; // le tracker affiché en ce moment, ou null
+const memoire = new Map(); // slug du tracker -> { plants, date } : la dernière lecture de l'API
+
+// Les plants d'un tracker, relus à l'API au plus une fois par minute
+async function lirePlantsDuTracker(cible) {
+    const slug = cible.tracker.slug;
+    const deja = memoire.get(slug);
+    // 1 s de marge : le minuteur tombe à peine plus d'une minute après la lecture précédente
+    if (deja && Date.now() - deja.date < DELAI_RAFRAICHISSEMENT - 1000) return deja.plants;
+
+    const date = Date.now(); // la date de la demande, pas de la réponse
+    const plants = await lirePlants(cible.plants);
+    memoire.set(slug, { plants, date });
+    return plants;
+}
+
+function creerTitre(cible) {
+    const titre = document.createElement('h2');
+    titre.textContent = cible.tracker.slug === MON_TRACKER
+        ? 'Notre massif'
+        : cible.tracker.name + ' (' + cible.tracker.group + ')';
+    return titre;
+}
+
+async function afficherPlants(cible) {
+    try {
+        const plants = await lirePlantsDuTracker(cible);
+        // Pendant l'attente, on a pu viser un autre tracker : on n'écrase pas son panneau
+        if (visible !== cible) return;
+        const cartes = plants.map((plant, i) => creerCarte(plant, i + 1));
+        panneau.replaceChildren(creerTitre(cible), ...cartes);
+    } catch (erreur) {
+        console.error(erreur);
+        if (visible !== cible) return;
+        const message = document.createElement('p');
+        message.textContent = 'Mesures indisponibles pour le moment.';
+        panneau.replaceChildren(creerTitre(cible), message);
+    }
+}
+
+function trackerTrouve(cible) {
+    visible = cible;
+    statut.hidden = true;
+    const attente = document.createElement('p');
+    attente.textContent = 'Lecture des mesures…';
+    panneau.replaceChildren(creerTitre(cible), attente);
+    panneau.hidden = false;
+    afficherPlants(cible);
+}
+
+function trackerPerdu(cible) {
+    if (visible !== cible) return; // un autre tracker a déjà pris la place
+    visible = null;
+    panneau.hidden = true;
+    statut.hidden = false;
+}
+
+// Chaque minute, on met à jour le panneau du tracker visé (rien si on ne vise rien)
+setInterval(() => {
+    if (visible) afficherPlants(visible);
+}, DELAI_RAFRAICHISSEMENT);
 
 demarrerAR().catch((erreur) => {
     console.error(erreur);
