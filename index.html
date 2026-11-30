@@ -1,11 +1,131 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SAÉ 303</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Herbier connecté · T10 Nord-est</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+    <link rel="stylesheet" href="style.css">
 </head>
-<body>
-    
+<body class="dashboard" data-etat="unknown">
+
+    <header class="entete">
+        <div class="titre">
+            <p class="surtitre">Herbier connecté · <span id="numero">T10</span></p>
+            <h1 id="zone">Chargement…</h1>
+            <p class="sous-titre">Jardin de l'IUT de Béziers</p>
+        </div>
+        <a class="bouton-ar" href="ar.html">Voir en AR</a>
+    </header>
+
+    <main>
+        <section class="planche" aria-labelledby="verdict">
+            <div id="scene" class="planche-ile">
+                <svg id="ile" viewBox="0 0 600 520" role="img" aria-label="Le massif et ses plants : touchez une plante pour la voir de près"></svg>
+
+                <p id="indice" class="indice" hidden>Touchez une plante</p>
+                <p id="resume" class="resume" aria-hidden="true"></p>
+
+                <!-- La vue plante : affichée par zoom.js autour de la plante zoomée -->
+                <div id="vue-plante" class="vue-plante" hidden>
+                    <div class="vp-haut">
+                        <button id="retour-massif" class="vp-retour" type="button">← Massif</button>
+                        <div class="vp-carte vp-identite">
+                            <p class="etiquette"><span class="vp-numero"></span> · <span class="vp-espece"></span></p>
+                            <h3 class="vp-nom"></h3>
+                            <p class="vp-latin"></p>
+                            <span class="vp-badge"></span>
+                        </div>
+                    </div>
+
+                    <div class="vp-navigation">
+                        <button id="plante-precedente" class="vp-fleche" type="button" aria-label="Plante précédente">‹</button>
+                        <button id="plante-suivante" class="vp-fleche" type="button" aria-label="Plante suivante">›</button>
+                    </div>
+
+                    <div class="vp-carte vp-mesures">
+                        <div class="vp-humidite">
+                            <span class="vp-valeur"></span>
+                            <span class="etiquette">Humidité du sol</span>
+                        </div>
+                        <div class="jauge" aria-hidden="true">
+                            <span class="jauge-zone"></span>
+                            <span class="jauge-repere"></span>
+                        </div>
+                        <p class="vp-zone"></p>
+                        <dl class="vp-details">
+                            <div><dt class="etiquette">Température</dt><dd class="vp-temperature"></dd></div>
+                            <div><dt class="etiquette">Mesure de</dt><dd class="vp-heure"></dd></div>
+                        </dl>
+                    </div>
+                </div>
+            </div>
+
+            <div class="planche-donnees">
+                <p class="etiquette">État du massif</p>
+                <h2 id="verdict" aria-live="polite">Lecture des sondes…</h2>
+
+                <p class="humidite">
+                    <span id="humidite" class="humidite-valeur">—</span>
+                    <span class="etiquette">Humidité du sol</span>
+                </p>
+
+                <div id="jauge-massif" class="jauge jauge-large" aria-hidden="true">
+                    <span class="jauge-zone"></span>
+                    <span class="jauge-repere"></span>
+                </div>
+                <p class="jauge-graduation" aria-hidden="true"><span>0 %</span><span>30 %</span></p>
+                <p id="zone-commune" class="note"></p>
+
+                <dl class="mesures">
+                    <div>
+                        <dt class="etiquette">Température du sol</dt>
+                        <dd id="temperature">—</dd>
+                    </div>
+                    <div>
+                        <dt class="etiquette">Mesure de</dt>
+                        <dd id="heure">—</dd>
+                    </div>
+                </dl>
+
+                <p id="alerte" class="alerte" role="status" hidden></p>
+            </div>
+        </section>
+
+        <section class="section-fiches" aria-labelledby="titre-fiches">
+            <h2 id="titre-fiches" class="titre-section">Les plants <span id="nombre-plants"></span></h2>
+            <div id="fiches" class="fiches"></div>
+        </section>
+    </main>
+
+    <footer class="pied">
+        Données de l'API du jardin, rafraîchies chaque minute.
+    </footer>
+
+    <!-- Modèle d'une fiche : dashboard.js le clone pour chaque plant -->
+    <template id="modele-fiche">
+        <article class="fiche" tabindex="0">
+            <header class="fiche-entete">
+                <span class="fiche-numero"></span>
+                <span class="fiche-badge"></span>
+            </header>
+            <h3 class="fiche-nom"></h3>
+            <p class="fiche-espece"></p>
+            <p class="fiche-latin"></p>
+            <div class="jauge" aria-hidden="true">
+                <span class="jauge-zone"></span>
+                <span class="jauge-repere"></span>
+            </div>
+            <p class="fiche-zone"></p>
+        </article>
+    </template>
+
+    <script src="commun.js"></script>
+    <script src="ile.js"></script>
+    <script src="zoom.js"></script>
+    <script src="dashboard.js"></script>
 </body>
 </html>

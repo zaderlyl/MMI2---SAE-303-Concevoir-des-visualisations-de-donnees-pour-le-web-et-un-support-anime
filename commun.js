@@ -1,0 +1,104 @@
+// Code partagé par le dashboard et le mode AR
+
+// Réglages du groupe : ce sont les seules lignes à adapter
+const API = 'https://web-mmi2.iutbeziers.fr/~damien.marill/jardin-api';
+const MON_TRACKER = 't10-nord-est';
+const PACK = 'fake-pack'; // à remplacer par le vrai pack quand il sera annoncé
+
+// Échelle des jauges d'humidité : les zones des espèces montent jusqu'à 25 %
+const HUMIDITE_MAX = 30;
+const DELAI_RAFRAICHISSEMENT = 60 * 1000; // les sondes n'envoient pas plus souvent
+const AGE_MAX_MESURE = 60 * 60 * 1000; // au-delà d'une heure, la mesure est jugée ancienne
+
+const ETATS_CONNUS = ['ok', 'dry', 'wet', 'unknown'];
+
+async function lireApi(chemin) {
+    const reponse = await fetch(API + chemin);
+    if (!reponse.ok) throw new Error(chemin + ' a répondu ' + reponse.status);
+    const json = await reponse.json();
+    return json.data;
+}
+
+// La fiche complète de chaque plant (dernières mesures, état du sol), en parallèle
+function lirePlants(plants) {
+    return Promise.all(plants.map((plant) => lireApi('/plants/' + plant.code)));
+}
+
+// La dernière mesure d'un capteur donné, ou null si le plant n'en a pas
+function trouverMesure(plant, capteur) {
+    return plant.latest.find((mesure) => mesure.sensor === capteur) || null;
+}
+
+// "15 %", "11,1 °C", ou un tiret quand la sonde n'a rien envoyé
+function formaterValeur(mesure, decimales) {
+    if (!mesure || mesure.v === null) return '—';
+    const nombre = mesure.v.toLocaleString('fr-FR', { maximumFractionDigits: decimales });
+    return mesure.unit ? nombre + ' ' + mesure.unit : nombre;
+}
+
+// L'API donne des dates en UTC : on les affiche à l'heure de Paris
+function formaterHeure(dateIso) {
+    return new Date(dateIso).toLocaleTimeString('fr-FR', {
+        timeZone: 'Europe/Paris',
+        hour: '2-digit',
+        minute: '2-digit',
+    });
+}
+
+function estAncienne(dateIso) {
+    return Date.now() - new Date(dateIso).getTime() > AGE_MAX_MESURE;
+}
+
+// ok, dry, wet ou unknown. Toute valeur inattendue est traitée comme inconnue.
+function etatDuPlant(plant) {
+    const etat = plant.soil_status ? plant.soil_status.state : 'unknown';
+    return ETATS_CONNUS.includes(etat) ? etat : 'unknown';
+}
+
+// L'état du massif entier : un plant en souffrance suffit à le signaler
+function etatDuMassif(plants) {
+    const etats = plants.map(etatDuPlant);
+    if (etats.includes('dry')) return 'dry';
+    if (etats.includes('wet')) return 'wet';
+    if (etats.length === 0 || etats.every((etat) => etat === 'unknown')) return 'unknown';
+    return 'ok';
+}
+
+// Une phrase qui résume le massif : "Tout le massif va bien", "Mistral a soif"…
+function composerVerdict(plants) {
+    if (plants.length === 0) return 'Aucun plant rattaché à ce tracker';
+
+    const nomsParEtat = { ok: [], dry: [], wet: [], unknown: [] };
+    for (const plant of plants) nomsParEtat[etatDuPlant(plant)].push(plant.name);
+
+    if (nomsParEtat.unknown.length === plants.length) return 'La sonde ne répond plus';
+
+    const phrases = [];
+    if (nomsParEtat.dry.length) phrases.push(decrireGroupe(nomsParEtat.dry, 'a soif', 'ont soif'));
+    if (nomsParEtat.wet.length) phrases.push(decrireGroupe(nomsParEtat.wet, 'a trop d\'eau', 'ont trop d\'eau'));
+    if (phrases.length === 0) return 'Tout le massif va bien';
+    return phrases.join(' · ');
+}
+
+function decrireGroupe(noms, verbeSingulier, verbePluriel) {
+    if (noms.length === 1) return noms[0] + ' ' + verbeSingulier;
+    if (noms.length === 2) return noms.join(' et ') + ' ' + verbePluriel;
+    return noms.length + ' plants ' + verbePluriel;
+}
+
+const LIBELLES_ETAT = {
+    ok: 'Sol correct',
+    dry: 'Trop sec',
+    wet: 'Trop humide',
+    unknown: 'Pas de mesure',
+};
+
+// Place la zone correcte et le repère de la valeur sur une jauge de 0 à HUMIDITE_MAX
+function remplirJauge(jauge, valeur, zone) {
+    const enPourcent = (nombre) => Math.min(100, Math.max(0, nombre / HUMIDITE_MAX * 100));
+    const zoneConnue = zone && zone.min !== null && zone.min !== undefined;
+    jauge.style.setProperty('--debut', zoneConnue ? enPourcent(zone.min) : 0);
+    jauge.style.setProperty('--fin', zoneConnue ? enPourcent(zone.max) : 0);
+    jauge.style.setProperty('--valeur', valeur === null ? 0 : enPourcent(valeur));
+    jauge.classList.toggle('sans-valeur', valeur === null);
+}

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dashboard",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["C:\\Users\\cvoll\\AppData\\Local\\Temp\\claude\\a710ab899eca5cb1\\6588ead8-5271-42a0-88f5-f7765b46a2b9\\scratchpad\\serveur.js", "C:\\Users\\cvoll\\Documents\\GitHub\\MMI2---SAE-303-Concevoir-des-visualisations-de-donnees-pour-le-web-et-un-support-anime"],
+      "port": 5500
+    }
+  ]
+}
