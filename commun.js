@@ -102,3 +102,17 @@ function remplirJauge(jauge, valeur, zone) {
     jauge.style.setProperty('--valeur', valeur === null ? 0 : enPourcent(valeur));
     jauge.classList.toggle('sans-valeur', valeur === null);
 }
+
+// ---------- Animation partagée par le zoom SVG (ile.js) et le zoom 3D (scene3d.js) ----------
+
+const DUREE_ZOOM = 800; // en millisecondes
+
+// 0 si la personne a demandé à réduire les animations dans son système
+function dureeAnimation() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : DUREE_ZOOM;
+}
+
+// Accélère au départ et ralentit à l'arrivée (courbe "ease-in-out" cubique)
+function adoucir(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}

@@ -7,8 +7,17 @@
     <link rel="icon" href="data:,">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
     <link rel="stylesheet" href="style.css">
+    <!-- three.js pour l'île 3D, version figée : la même que celle embarquée par A-Frame 1.5.0 en AR -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/"
+            }
+        }
+    </script>
 </head>
 <body class="dashboard" data-etat="unknown">
 
@@ -28,6 +37,7 @@
 
                 <p id="indice" class="indice" hidden>Touchez une plante</p>
                 <p id="resume" class="resume" aria-hidden="true"></p>
+                <p class="legende etiquette" aria-hidden="true">Fig. 00 · Le massif, vue de trois-quarts</p>
 
                 <!-- La vue plante : affichée par zoom.js autour de la plante zoomée -->
                 <div id="vue-plante" class="vue-plante" hidden>
@@ -127,5 +137,7 @@
     <script src="ile.js"></script>
     <script src="zoom.js"></script>
     <script src="dashboard.js"></script>
+    <!-- L'île 3D remplace l'île SVG si WebGL et le modèle sont disponibles -->
+    <script type="module" src="scene3d.js"></script>
 </body>
 </html>

@@ -3,7 +3,6 @@
 const elements = {
     numero: document.querySelector('#numero'),
     zone: document.querySelector('#zone'),
-    ile: document.querySelector('#ile'),
     verdict: document.querySelector('#verdict'),
     humidite: document.querySelector('#humidite'),
     jaugeMassif: document.querySelector('#jauge-massif'),
@@ -64,7 +63,7 @@ function afficherMassif(plants) {
         : '';
 
     afficherFraicheur(humidite);
-    dessinerIle(elements.ile, plants, {
+    dessinerVueIle(plants, {
         humidite: humidite ? humidite.v : null,
         temperature: temperature ? temperature.v : null,
         etat: etat,
@@ -105,7 +104,7 @@ function afficherPanne() {
     elements.verdict.textContent = 'Données indisponibles';
     elements.resume.textContent = 'Données indisponibles';
     definirAlerte('Impossible de joindre l\'API du jardin. Nouvel essai dans une minute.');
-    dessinerIle(elements.ile, [], { humidite: null, temperature: null, etat: 'unknown' });
+    dessinerVueIle([], { humidite: null, temperature: null, etat: 'unknown' });
 }
 
 function definirAlerte(message) {

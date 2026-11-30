@@ -256,3 +256,71 @@ function dessinerIle(svg, plants, mesures) {
 
     svg.querySelector('.calque-plants').replaceChildren(...plants.map(dessinerPlante));
 }
+
+// ---------- Le zoom en SVG : on anime le viewBox ----------
+// L'île étant vectorielle, elle reste nette à tous les niveaux de zoom.
+
+const CADRE_MASSIF = { x: 0, y: 0, largeur: 600, hauteur: 520 };
+const LARGEUR_ZOOM = 170; // largeur du cadre zoomé, en unités du viewBox (le massif en fait 600)
+
+const svgIle = document.querySelector('#ile');
+let animationCadre = null;
+
+// Le cadre centré sur une plante, avec les mêmes proportions que le massif entier
+function cadreDeLaPlante(code) {
+    const groupe = svgIle.querySelector('.plant[data-code="' + CSS.escape(code) + '"]');
+    if (!groupe) return CADRE_MASSIF;
+    const x = Number(groupe.dataset.x);
+    const y = Number(groupe.dataset.y);
+    const hauteur = LARGEUR_ZOOM * CADRE_MASSIF.hauteur / CADRE_MASSIF.largeur;
+    // La plante pousse vers le haut depuis sa base : on vise un peu au-dessus de son pied
+    return { x: x - LARGEUR_ZOOM / 2, y: y - 35 - hauteur / 2, largeur: LARGEUR_ZOOM, hauteur: hauteur };
+}
+
+// Fait glisser le viewBox de son cadre actuel vers le cadre cible
+function animerCadre(cible) {
+    cancelAnimationFrame(animationCadre);
+    const vb = svgIle.viewBox.baseVal;
+    const depart = { x: vb.x, y: vb.y, largeur: vb.width, hauteur: vb.height };
+    const duree = dureeAnimation();
+    const debut = performance.now();
+
+    function etape(maintenant) {
+        const t = duree === 0 ? 1 : Math.min(1, (maintenant - debut) / duree);
+        const e = adoucir(t);
+        const cadre = ['x', 'y', 'largeur', 'hauteur'].map((cle) => depart[cle] + (cible[cle] - depart[cle]) * e);
+        svgIle.setAttribute('viewBox', cadre.map((n) => n.toFixed(2)).join(' '));
+        if (t < 1) animationCadre = requestAnimationFrame(etape);
+    }
+    animationCadre = requestAnimationFrame(etape);
+}
+
+// ---------- La vue de l'île active : SVG par défaut, 3D quand scene3d.js a réussi à charger ----------
+// Les deux vues offrent les mêmes quatre fonctions : dashboard.js et zoom.js ne savent pas laquelle tourne.
+
+const ileSvg = {
+    tourneAuDoigt: false, // en SVG, le balayage horizontal sert à passer d'une plante à l'autre
+    dessiner: (plants, mesures) => dessinerIle(svgIle, plants, mesures),
+    cadrerPlante: (code) => animerCadre(cadreDeLaPlante(code)),
+    cadrerMassif: () => animerCadre(CADRE_MASSIF),
+    planteSous: (evenement) => {
+        const plante = evenement.target.closest('#ile .plant');
+        return plante ? plante.dataset.code : null;
+    },
+};
+
+let vueIle = ileSvg;
+let dernierDessin = null; // gardé pour que la vue 3D, arrivée en retard, affiche tout de suite les données
+
+function dessinerVueIle(plants, mesures) {
+    dernierDessin = { plants, mesures };
+    vueIle.dessiner(plants, mesures);
+}
+
+// Appelé par scene3d.js une fois le modèle chargé
+function remplacerVueIle(nouvelleVue) {
+    vueIle = nouvelleVue;
+    if (dernierDessin) vueIle.dessiner(dernierDessin.plants, dernierDessin.mesures);
+    // Si on était déjà zoomé sur une plante (codeFocus vient de zoom.js), la nouvelle vue la recadre
+    if (codeFocus) vueIle.cadrerPlante(codeFocus);
+}

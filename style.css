@@ -1,19 +1,22 @@
-/* ========== Tokens ========== */
+/* ========== Tokens : une planche technique, encre noire sur papier ========== */
 :root {
-    --papier: #efe6d2;
-    --papier-fonce: #e4d8bd;
-    --encre: #2b241c;
-    --encre-douce: #6b5f4f;
-    --trait: #cdbf9f;
+    --papier: #f5f3ee;
+    --papier-fonce: #e8e5dd;
+    --encre: #161512;
+    --encre-douce: #5f5c54;
+    --trait: #cfcbc1;
+    --quadrillage: rgba(22, 21, 18, 0.05);
 
-    --ok: #4f7d3a;
-    --dry: #b8632a;
-    --wet: #2f6c9a;
-    --unknown: #8b8478;
+    /* Un seul accent : le vermillon, réservé à un sol qui pose problème */
+    --alerte: #d23c1e;
+
+    --ok: var(--encre);
+    --dry: var(--alerte);
+    --wet: var(--alerte);
+    --unknown: #9a968c;
     --accent: var(--unknown);
 
-    --titre: 'Archivo Black', 'Arial Black', sans-serif;
-    --serif: 'Fraunces', Georgia, serif;
+    --serif: 'Source Serif 4', Georgia, serif;
     --mono: 'IBM Plex Mono', ui-monospace, monospace;
 }
 
@@ -22,73 +25,68 @@ body[data-etat="dry"] { --accent: var(--dry); }
 body[data-etat="wet"] { --accent: var(--wet); }
 body[data-etat="unknown"] { --accent: var(--unknown); }
 
-/* ========== Base : une planche d'herbier sur papier grainé ========== */
+/* ========== Base ========== */
 * { box-sizing: border-box; }
 
 body {
     margin: 0;
     color: var(--encre);
     font-family: var(--serif);
-    background-color: var(--papier);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .17 0 0 0 0 .14 0 0 0 0 .1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    background: var(--papier);
 }
 
 .etiquette {
     margin: 0;
     font-family: var(--mono);
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--encre-douce);
 }
 
-/* ========== En-tête ========== */
+/* ========== En-tête : un cartouche de planche ========== */
 .entete {
     display: flex;
-    align-items: flex-start;
+    align-items: flex-end;
     justify-content: space-between;
     gap: 16px;
     max-width: 1200px;
     margin: 0 auto;
-    padding: 24px 16px 8px;
-    border-bottom: 2px solid var(--encre);
+    padding: 28px 16px 12px;
+    border-bottom: 1px solid var(--encre);
 }
 
 .surtitre, .sous-titre {
     margin: 0;
     font-family: var(--mono);
-    font-size: 0.8rem;
-    letter-spacing: 0.08em;
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
+    color: var(--encre-douce);
 }
 
 .entete h1 {
-    margin: 4px 0;
-    font-family: var(--titre);
-    font-weight: 400;
-    font-size: clamp(2.6rem, 11vw, 7rem);
-    line-height: 0.9;
-    text-transform: uppercase;
-    color: var(--accent);
-    transition: color 1s;
+    margin: 2px 0;
+    font-weight: 600;
+    font-size: clamp(2rem, 6vw, 3.4rem);
+    line-height: 1;
+    letter-spacing: -0.01em;
 }
 
 .bouton-ar {
     flex: none;
-    margin-top: 6px;
-    padding: 12px 20px;
-    border: 2px solid var(--encre);
-    border-radius: 999px;
-    background: var(--encre);
-    color: var(--papier);
+    padding: 10px 16px;
+    border: 1px solid var(--encre);
+    background: transparent;
+    color: var(--encre);
     font-family: var(--mono);
-    font-weight: 600;
+    font-size: 0.8rem;
     text-decoration: none;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
 }
-.bouton-ar:hover, .bouton-ar:focus-visible { background: var(--accent); border-color: var(--accent); }
+.bouton-ar:hover, .bouton-ar:focus-visible { background: var(--encre); color: var(--papier); }
 
 main {
     max-width: 1200px;
@@ -99,40 +97,60 @@ main {
 /* ========== La planche : l'île et l'état du massif ========== */
 .planche {
     display: grid;
-    gap: 24px;
-    padding: 24px 0;
-    border-bottom: 1px solid var(--trait);
+    gap: 32px;
+    padding: 28px 0;
+    border-bottom: 1px solid var(--encre);
 }
 
 @media (min-width: 860px) {
     .planche { grid-template-columns: 1.25fr 1fr; align-items: center; }
 }
 
-/* Le cadre teinté derrière l'île, comme le rectangle coloré d'une affiche botanique */
+/* Le cadre de la figure : un filet et un quadrillage millimétré très léger */
 .planche-ile {
-    padding: 8px;
-    border-radius: 4px;
-    background: color-mix(in srgb, var(--accent) 18%, var(--papier));
-    transition: background-color 1s;
+    border: 1px solid var(--encre);
+    background-color: var(--papier);
+    background-image:
+        linear-gradient(var(--quadrillage) 1px, transparent 1px),
+        linear-gradient(90deg, var(--quadrillage) 1px, transparent 1px);
+    background-size: 16px 16px;
 }
 
-#ile { display: block; width: 100%; height: auto; }
+.legende {
+    position: absolute;
+    left: 12px;
+    bottom: 10px;
+    margin: 0;
+    pointer-events: none;
+    transition: opacity 0.4s;
+}
+.en-focus .legende { opacity: 0; }
 
-.planche-donnees { display: grid; gap: 10px; }
+#ile { display: block; width: 100%; height: auto; }
+/* L'île 3D (scene3d.js) prend la place de l'île SVG, aux mêmes proportions */
+#ile3d { display: block; width: 100%; aspect-ratio: 600 / 520; touch-action: pan-y; }
+.en-3d #ile { display: none; }
+
+.planche-donnees { display: grid; gap: 12px; }
 
 #verdict {
     margin: 0;
-    font-size: clamp(1.8rem, 5vw, 2.8rem);
-    font-weight: 700;
-    line-height: 1.05;
+    font-size: clamp(1.7rem, 4.5vw, 2.4rem);
+    font-weight: 600;
+    line-height: 1.1;
+    color: var(--accent);
+    transition: color 1s;
 }
 
 .humidite { display: flex; align-items: baseline; gap: 12px; margin: 8px 0 0; }
 
+/* Les chiffres en mono : ils restent alignés et se lisent d'un coup d'œil */
 .humidite-valeur {
-    font-family: var(--titre);
-    font-size: clamp(3.5rem, 14vw, 6rem);
+    font-family: var(--mono);
+    font-weight: 500;
+    font-size: clamp(3.4rem, 12vw, 5.4rem);
     line-height: 1;
+    letter-spacing: -0.04em;
     color: var(--accent);
     transition: color 1s;
 }
@@ -147,28 +165,31 @@ main {
     padding-top: 12px;
     border-top: 1px solid var(--trait);
 }
-.mesures dd { margin: 2px 0 0; font-family: var(--titre); font-size: 1.6rem; }
+.mesures dd { margin: 2px 0 0; font-family: var(--mono); font-weight: 500; font-size: 1.5rem; }
 
 .alerte {
     margin: 4px 0 0;
-    padding: 10px 14px;
-    border-left: 4px solid var(--dry);
-    background: color-mix(in srgb, var(--dry) 12%, var(--papier));
+    padding: 8px 12px;
+    border-left: 2px solid var(--alerte);
+    background: var(--papier);
     font-size: 0.95rem;
 }
 .alerte[hidden] { display: none; }
 
-/* ========== Jauges : zone idéale et repère de la valeur ========== */
+/* ========== Jauges : une règle graduée, la zone idéale hachurée ========== */
 .jauge {
     position: relative;
-    height: 8px;
-    border-radius: 999px;
-    background: var(--papier-fonce);
+    height: 10px;
+    border-bottom: 1px solid var(--encre);
+    background-image: linear-gradient(90deg, var(--encre) 1px, transparent 1px);
+    background-size: 10% 4px; /* une graduation tous les 10 % de l'échelle */
+    background-position: 0 100%;
+    background-repeat: repeat-x;
     --debut: 0;
     --fin: 0;
     --valeur: 0;
 }
-.jauge-large { height: 14px; }
+.jauge-large { height: 16px; background-size: 10% 6px; }
 
 .jauge-zone {
     position: absolute;
@@ -176,19 +197,18 @@ main {
     bottom: 0;
     left: calc(var(--debut) * 1%);
     width: calc((var(--fin) - var(--debut)) * 1%);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--ok) 45%, var(--papier));
+    background: repeating-linear-gradient(-45deg, var(--encre-douce) 0 1px, transparent 1px 4px);
+    opacity: 0.6;
 }
 
 .jauge-repere {
     position: absolute;
-    top: 50%;
+    bottom: -4px;
     left: calc(var(--valeur) * 1%);
-    width: 6px;
-    height: 200%;
-    border-radius: 2px;
-    background: var(--encre);
-    transform: translate(-50%, -50%);
+    width: 2px;
+    height: calc(100% + 8px);
+    background: var(--accent);
+    transform: translateX(-50%);
     transition: left 1s;
 }
 .jauge.sans-valeur .jauge-repere { display: none; }
@@ -196,113 +216,124 @@ main {
 .jauge-graduation {
     display: flex;
     justify-content: space-between;
-    margin: -4px 0 0;
+    margin: 2px 0 0;
     font-family: var(--mono);
     font-size: 0.7rem;
     color: var(--encre-douce);
 }
 
-/* ========== Les fiches d'herbier ========== */
-.section-fiches { padding: 24px 0 8px; }
+/* ========== Les fiches ========== */
+.section-fiches { padding: 28px 0 8px; }
 
 .titre-section {
     margin: 0 0 16px;
-    font-family: var(--titre);
-    font-weight: 400;
-    font-size: 1.4rem;
+    font-family: var(--mono);
+    font-weight: 500;
+    font-size: 0.85rem;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
 }
 
 .fiches {
     display: grid;
-    gap: 12px;
+    gap: 0;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+    border-top: 1px solid var(--encre);
+    border-left: 1px solid var(--encre);
 }
 
 .fiche {
     --couleur-etat: var(--unknown);
     display: grid;
-    gap: 6px;
+    gap: 4px;
     padding: 14px 16px 16px;
-    border: 1px solid var(--trait);
-    border-top: 6px solid var(--couleur-etat);
-    background: color-mix(in srgb, #fff 35%, var(--papier));
+    border-right: 1px solid var(--encre);
+    border-bottom: 1px solid var(--encre);
     cursor: pointer;
-    transition: transform 0.2s, box-shadow 0.2s;
+    transition: background-color 0.2s;
 }
 .fiche[data-etat="ok"] { --couleur-etat: var(--ok); }
 .fiche[data-etat="dry"] { --couleur-etat: var(--dry); }
 .fiche[data-etat="wet"] { --couleur-etat: var(--wet); }
 
-.fiche.est-focus, .fiche:focus-visible {
+.fiche:hover, .fiche.est-focus, .fiche:focus-visible {
     outline: none;
-    transform: translateY(-3px);
-    box-shadow: 0 6px 0 var(--encre);
+    background: var(--papier-fonce);
 }
 
-.fiche-entete { display: flex; justify-content: space-between; align-items: center; }
-.fiche-numero { font-family: var(--titre); font-size: 1.1rem; }
-.fiche-badge {
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: var(--couleur-etat);
-    color: #fff;
+.fiche-entete { display: flex; justify-content: space-between; align-items: baseline; }
+.fiche-numero { font-family: var(--mono); font-size: 0.8rem; color: var(--encre-douce); }
+.fiche-numero::before { content: 'fig. '; }
+
+/* L'état : un carré plein et un libellé, dans la couleur de l'état (encre, vermillon ou gris) */
+.fiche-badge, .vp-badge {
     font-family: var(--mono);
     font-size: 0.7rem;
-    font-weight: 600;
+    font-weight: 500;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
+    color: var(--couleur-etat);
+}
+.fiche-badge::before, .vp-badge::before {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 6px;
+    background: currentColor;
 }
 
-.fiche-nom { margin: 4px 0 0; font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
+.fiche-nom { margin: 6px 0 0; font-size: 1.5rem; font-weight: 600; line-height: 1.1; }
 .fiche-espece { margin: 0; }
-.fiche-latin { margin: 0 0 6px; font-style: italic; color: var(--encre-douce); }
-.fiche-zone { margin: 4px 0 0; font-family: var(--mono); font-size: 0.75rem; color: var(--encre-douce); }
+.fiche-latin { margin: 0 0 8px; font-style: italic; color: var(--encre-douce); }
+.fiche-zone { margin: 6px 0 0; font-family: var(--mono); font-size: 0.72rem; color: var(--encre-douce); }
 
 .pied {
     max-width: 1200px;
     margin: 0 auto;
     padding: 16px 16px 32px;
     font-family: var(--mono);
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     color: var(--encre-douce);
 }
 
-/* ========== L'île SVG ========== */
-.ile polygon { stroke: rgba(0, 0, 0, 0.06); stroke-width: 0.5; stroke-linejoin: round; }
+/* ========== L'île SVG (solution de secours) : la même gravure en 2D ========== */
+/* Un trait d'encre sur chaque facette, et des couleurs ramenées vers le papier */
+.ile polygon { stroke: var(--encre); stroke-width: 0.6; stroke-linejoin: round; }
+#ile .ile { filter: saturate(0.4) brightness(1.08); transition: opacity 1s, filter 1s; }
 
-.ombre-portee { fill: rgba(43, 36, 28, 0.18); }
+.ombre-portee { fill: rgba(22, 21, 18, 0.12); }
 
-.roche-1 { fill: #6b4a36; }
-.roche-2 { fill: #57392a; }
-.roche-3 { fill: #452d22; }
+.roche-1 { fill: #8a7b6c; }
+.roche-2 { fill: #75685b; }
+.roche-3 { fill: #615649; }
 
-.terre-1 { fill: #b06a3c; }
-.terre-2 { fill: #9a5b34; }
-.terre-3 { fill: #7d4627; }
-.terre-4 { fill: #64361e; }
+.terre-1 { fill: #b89474; }
+.terre-2 { fill: #a68465; }
+.terre-3 { fill: #917258; }
+.terre-4 { fill: #7c6049; }
 
 .nappe { transition: transform 1.5s ease-in-out; }
-.eau-1 { fill: #9bdcf5; }
-.eau-2 { fill: #63bde9; }
-.eau-3 { fill: #3d97cc; }
-.eau-fond { fill: #2f80b4; }
+.eau-1 { fill: #c4d6dc; }
+.eau-2 { fill: #a9c3cc; }
+.eau-3 { fill: #8eafba; }
+.eau-fond { fill: #7b9ea9; }
 
-/* L'herbe change de couleur avec l'état du sol */
-#ile { --herbe-1: #8dbb4f; --herbe-2: #76a83f; --herbe-3: #5f9134; }
-#ile[data-etat="dry"] { --herbe-1: #d9a752; --herbe-2: #c48c3e; --herbe-3: #a8742f; }
-#ile[data-etat="wet"] { --herbe-1: #5f9a6a; --herbe-2: #4c8660; --herbe-3: #3d7052; }
-#ile[data-etat="unknown"] { --herbe-1: #b5b0a5; --herbe-2: #a39e93; --herbe-3: #8f8a80; }
+/* L'herbe change avec l'état du sol. Ces variables servent aussi à l'île 3D (scene3d.js) */
+#ile, #ile3d { --herbe-1: #b5c09b; --herbe-2: #a2ae87; --herbe-3: #8e9a74; }
+#ile[data-etat="dry"], #ile3d[data-etat="dry"],
+#ile[data-etat="wet"], #ile3d[data-etat="wet"] { --herbe-1: #e6a593; --herbe-2: #dc8c76; --herbe-3: #cf745c; }
+#ile[data-etat="unknown"], #ile3d[data-etat="unknown"] { --herbe-1: #d2cfc7; --herbe-2: #c4c1b8; --herbe-3: #b5b2a9; }
 .herbe-1 { fill: var(--herbe-1); }
 .herbe-2 { fill: var(--herbe-2); }
 .herbe-3 { fill: var(--herbe-3); }
 .calque-herbe polygon { transition: fill 1s; }
 
-/* Sans données : l'île passe en gris, comme dans le brouillard */
-#ile[data-etat="unknown"] .ile { filter: grayscale(1); opacity: 0.55; }
-#ile .ile { transition: opacity 1s, filter 1s; }
+/* Sans données : l'île passe en gris */
+#ile[data-etat="unknown"] .ile { filter: grayscale(1); opacity: 0.6; }
 
 /* Le givre recouvre l'herbe quand le sol descend sous 5 °C */
-.calque-givre polygon { fill: #f4f8fb; stroke: none; }
+.calque-givre polygon { fill: #ffffff; stroke: none; }
 .givre-1 { opacity: 0.55; }
 .givre-2 { opacity: 0.4; }
 .givre-3 { opacity: 0.25; }
@@ -330,21 +361,21 @@ main {
 .plant[data-etat="dry"] .silhouette { transform: rotate(-9deg) scaleY(0.88); filter: saturate(0.3) sepia(0.45); }
 .plant[data-etat="unknown"] .silhouette { filter: grayscale(1); }
 
-.goutte { fill: #3d97cc; stroke: none; }
+.goutte { fill: var(--alerte); stroke: none; }
 .gouttes { opacity: 0; transition: opacity 1s; }
 .plant[data-etat="wet"] .gouttes { opacity: 1; }
 
-.numero circle { fill: var(--encre); stroke: var(--papier); stroke-width: 2; }
-.numero text { fill: var(--papier); font-family: var(--mono); font-size: 10px; font-weight: 600; }
-.plant.est-focus .numero circle { fill: var(--accent); r: 13; }
-.plant.est-focus .silhouette { filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.9)); }
+.numero circle { fill: var(--papier); stroke: var(--encre); stroke-width: 1; }
+.numero text { fill: var(--encre); font-family: var(--mono); font-size: 10px; font-weight: 500; }
+.plant.est-focus .numero circle { fill: var(--encre); }
+.plant.est-focus .numero text { fill: var(--papier); }
 
 /* ========== Le zoom sur une plante ========== */
 .planche-ile { position: relative; overflow: hidden; touch-action: pan-y; }
 
 .zone-tactile { fill: transparent; }
 
-/* L'île flotte doucement, et s'immobilise pendant le zoom */
+/* L'île SVG flotte doucement, et s'immobilise pendant le zoom */
 .ile { animation: flotter 6s ease-in-out infinite; }
 .en-focus .ile { animation-play-state: paused; }
 @keyframes flotter {
@@ -356,28 +387,26 @@ main {
 .en-focus .plant { transition: opacity 0.6s; }
 .en-focus .plant:not(.est-focus) { opacity: 0.25; }
 .en-focus .numero { opacity: 0; }
-.en-focus .plant.est-focus .silhouette { filter: none; }
 
-/* L'indice du premier lancement : il pulse sur les numéros des plantes */
+/* L'indice du premier lancement */
 .indice {
     position: absolute;
-    top: 16px;
+    top: 12px;
     left: 50%;
     margin: 0;
-    padding: 8px 14px;
-    border-radius: 999px;
-    background: var(--encre);
-    color: var(--papier);
+    padding: 6px 10px;
+    border: 1px solid var(--encre);
+    background: var(--papier);
     font-family: var(--mono);
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     transform: translateX(-50%);
     pointer-events: none;
 }
 .indice[hidden] { display: none; }
 .avec-indice .numero circle { animation: pulser 1.6s ease-in-out infinite; }
 @keyframes pulser {
-    0%, 100% { stroke-width: 2; }
-    50% { stroke-width: 8; }
+    0%, 100% { stroke-width: 1; }
+    50% { stroke-width: 5; }
 }
 
 /* La ligne de résumé : seulement sur téléphone (sur ordinateur, la colonne de droite la remplace) */
@@ -388,15 +417,15 @@ main {
     right: 16px;
     bottom: 20px;
     margin: 0;
-    font-size: 1.25rem;
-    font-weight: 700;
+    font-size: 1.2rem;
+    font-weight: 600;
     text-align: center;
     pointer-events: none;
     transition: opacity 0.4s;
 }
 .en-focus .resume { opacity: 0; }
 
-/* La vue plante : des cartes d'herbier en haut et en bas, la plante au milieu */
+/* La vue plante : des cartouches en haut et en bas, la plante au milieu */
 .vue-plante {
     position: absolute;
     inset: 0;
@@ -423,71 +452,61 @@ main {
 
 .vp-carte {
     width: 100%;
-    max-width: 360px;
+    max-width: 340px;
     padding: 12px 14px;
     border: 1px solid var(--encre);
-    border-left: 6px solid var(--couleur-etat);
-    background: color-mix(in srgb, var(--papier) 90%, transparent);
+    background: color-mix(in srgb, var(--papier) 94%, transparent);
 }
 
 .vp-retour, .vp-fleche {
-    border: 2px solid var(--encre);
-    border-radius: 999px;
+    border: 1px solid var(--encre);
     background: var(--papier);
     color: var(--encre);
     font-family: var(--mono);
-    font-weight: 600;
+    font-size: 0.8rem;
     cursor: pointer;
 }
-.vp-retour { padding: 8px 14px; }
+.vp-retour { padding: 7px 12px; }
+.vp-retour:hover, .vp-fleche:hover { background: var(--encre); color: var(--papier); }
 
-.vp-nom { margin: 2px 0 0; font-size: 1.8rem; line-height: 1.05; }
+.vp-nom { margin: 2px 0 0; font-size: 1.7rem; font-weight: 600; line-height: 1.05; }
 .vp-latin { margin: 0 0 8px; font-style: italic; color: var(--encre-douce); }
-.vp-badge {
-    display: inline-block;
-    padding: 3px 8px;
-    border-radius: 999px;
-    background: var(--couleur-etat);
-    color: #fff;
-    font-family: var(--mono);
-    font-size: 0.7rem;
-    font-weight: 600;
-    text-transform: uppercase;
-}
+.vp-badge { display: inline-block; }
 
 .vp-navigation { display: flex; justify-content: space-between; }
-.vp-fleche { width: 44px; height: 44px; font-size: 1.4rem; line-height: 1; }
+.vp-fleche { width: 40px; height: 40px; font-size: 1.2rem; line-height: 1; }
 
 .vp-mesures { display: grid; gap: 8px; align-self: center; }
 .vp-humidite { display: flex; align-items: baseline; gap: 10px; }
-.vp-valeur { font-family: var(--titre); font-size: 2.6rem; line-height: 1; color: var(--couleur-etat); }
-.vp-zone { margin: 0; font-family: var(--mono); font-size: 0.75rem; color: var(--encre-douce); }
+.vp-valeur { font-family: var(--mono); font-weight: 500; font-size: 2.4rem; line-height: 1; letter-spacing: -0.03em; color: var(--couleur-etat); }
+.vp-zone { margin: 0; font-family: var(--mono); font-size: 0.72rem; color: var(--encre-douce); }
 .vp-details { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
-.vp-details dd { margin: 2px 0 0; font-family: var(--titre); font-size: 1.2rem; }
+.vp-details dd { margin: 2px 0 0; font-family: var(--mono); font-weight: 500; font-size: 1.1rem; }
 
 /* ========== Téléphone : l'île seule, en plein écran ========== */
 @media (max-width: 859px) {
     .entete { align-items: center; padding: 10px 16px; }
-    .entete h1 { font-size: 1.6rem; margin: 0; }
+    .entete h1 { font-size: 1.5rem; margin: 0; }
     .sous-titre { display: none; }
-    .bouton-ar { margin: 0; padding: 8px 14px; font-size: 0.8rem; }
+    .bouton-ar { padding: 7px 12px; font-size: 0.75rem; }
 
     main { padding: 0; }
     .planche { padding: 0; border: 0; gap: 0; }
     .planche-ile {
-        height: calc(100svh - 70px);
-        padding: 0;
-        border-radius: 0;
+        height: calc(100svh - 64px);
+        border: 0;
         display: flex;
         align-items: center;
     }
     #ile { height: 100%; }
+    #ile3d { height: 100%; aspect-ratio: auto; }
     .resume { display: block; }
+    .legende { display: none; }
 
     /* Rien d'autre sur téléphone, sauf une alerte quand l'API ou la sonde lâche */
     .planche-donnees > :not(.alerte) { display: none; }
     .planche-donnees { padding: 0 16px; }
-    .alerte:not([hidden]) { position: fixed; top: 76px; left: 12px; right: 12px; z-index: 5; margin: 0; }
+    .alerte:not([hidden]) { position: fixed; top: 72px; left: 12px; right: 12px; z-index: 5; margin: 0; }
     .section-fiches, .pied { display: none; }
 }
 

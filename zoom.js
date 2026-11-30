@@ -1,9 +1,9 @@
 // L'interaction de zoom : toucher une plante sur l'île plonge vers elle et affiche ses informations autour.
-// Le zoom anime le viewBox du SVG : l'île étant vectorielle, elle reste nette à tous les niveaux.
+// Le cadrage lui-même est confié à la vue de l'île active (vueIle, voir ile.js) : SVG ou 3D,
+// ce fichier ne s'occupe que du HTML autour (vue plante, historique, gestes).
 
 const zoom = {
     scene: document.querySelector('#scene'),
-    ile: document.querySelector('#ile'),
     vue: document.querySelector('#vue-plante'),
     indice: document.querySelector('#indice'),
     fiches: document.querySelector('#fiches'),
@@ -12,15 +12,11 @@ const zoom = {
     suivante: document.querySelector('#plante-suivante'),
 };
 
-const CADRE_MASSIF = { x: 0, y: 0, largeur: 600, hauteur: 520 };
-const LARGEUR_ZOOM = 170; // largeur du cadre zoomé, en unités du viewBox (le massif en fait 600)
-const DUREE_ZOOM = 800; // en millisecondes
 const SEUIL_BALAYAGE = 50; // en pixels, pour distinguer un balayage d'un simple toucher
 const CLE_INDICE = 'herbier-indice-vu';
 
 let plantsAffiches = []; // les plants du dernier affichage, dans l'ordre des numéros
 let codeFocus = null; // le plant zoomé, ou null quand on voit tout le massif
-let animationEnCours = null;
 
 // ---------- Appelé par dashboard.js à chaque rafraîchissement ----------
 
@@ -51,14 +47,14 @@ function zoomerSur(code, historique) {
     codeFocus = code;
     marquerFocus();
     remplirVuePlante(plant);
-    animerCadre(cadreDeLaPlante(code));
+    vueIle.cadrerPlante(code);
     cacherIndice();
 }
 
 function revenirAuMassif() {
     codeFocus = null;
     marquerFocus();
-    animerCadre(CADRE_MASSIF);
+    vueIle.cadrerMassif();
 }
 
 // Le bouton retour de l'app passe par l'historique, pour rester d'accord avec celui du téléphone
@@ -72,39 +68,6 @@ function afficherPlanteVoisine(sens) {
     if (index === -1) return;
     const voisine = plantsAffiches[(index + sens + plantsAffiches.length) % plantsAffiches.length];
     zoomerSur(voisine.code, 'remplacer');
-}
-
-// Le cadre centré sur une plante, avec les mêmes proportions que le massif entier
-function cadreDeLaPlante(code) {
-    const groupe = zoom.ile.querySelector('.plant[data-code="' + CSS.escape(code) + '"]');
-    const x = Number(groupe.dataset.x);
-    const y = Number(groupe.dataset.y);
-    const hauteur = LARGEUR_ZOOM * CADRE_MASSIF.hauteur / CADRE_MASSIF.largeur;
-    // La plante pousse vers le haut depuis sa base : on vise un peu au-dessus de son pied
-    return { x: x - LARGEUR_ZOOM / 2, y: y - 35 - hauteur / 2, largeur: LARGEUR_ZOOM, hauteur: hauteur };
-}
-
-// Fait glisser le viewBox de son cadre actuel vers le cadre cible
-function animerCadre(cible) {
-    cancelAnimationFrame(animationEnCours);
-    const vb = zoom.ile.viewBox.baseVal;
-    const depart = { x: vb.x, y: vb.y, largeur: vb.width, hauteur: vb.height };
-    const duree = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : DUREE_ZOOM;
-    const debut = performance.now();
-
-    function etape(maintenant) {
-        const t = duree === 0 ? 1 : Math.min(1, (maintenant - debut) / duree);
-        const e = adoucir(t);
-        const cadre = ['x', 'y', 'largeur', 'hauteur'].map((cle) => depart[cle] + (cible[cle] - depart[cle]) * e);
-        zoom.ile.setAttribute('viewBox', cadre.map((n) => n.toFixed(2)).join(' '));
-        if (t < 1) animationEnCours = requestAnimationFrame(etape);
-    }
-    animationEnCours = requestAnimationFrame(etape);
-}
-
-// Accélère au départ et ralentit à l'arrivée (courbe "ease-in-out" cubique)
-function adoucir(t) {
-    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
 // ---------- Ce qui s'affiche ----------
@@ -167,7 +130,8 @@ zoom.scene.addEventListener('pointerdown', (evenement) => {
 });
 
 zoom.scene.addEventListener('pointerup', (evenement) => {
-    if (!departBalayage || !codeFocus) return;
+    // En 3D, glisser fait tourner l'île : on change alors de plante avec les flèches
+    if (!departBalayage || !codeFocus || vueIle.tourneAuDoigt) return;
     const dx = evenement.clientX - departBalayage.x;
     const dy = evenement.clientY - departBalayage.y;
     departBalayage = null;
@@ -177,14 +141,15 @@ zoom.scene.addEventListener('pointerup', (evenement) => {
     }
 });
 
-zoom.ile.addEventListener('click', (evenement) => {
+// Quelle plante a été touchée ? La vue active répond (SVG : l'élément cliqué, 3D : un rayon)
+zoom.scene.addEventListener('click', (evenement) => {
     if (vientDeBalayer) {
         vientDeBalayer = false;
         return;
     }
-    const plante = evenement.target.closest('.plant');
-    if (plante && plante.dataset.code !== codeFocus) {
-        zoomerSur(plante.dataset.code, codeFocus ? 'remplacer' : 'ajouter');
+    const code = vueIle.planteSous(evenement);
+    if (code && code !== codeFocus) {
+        zoomerSur(code, codeFocus ? 'remplacer' : 'ajouter');
     }
 });
 

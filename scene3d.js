@@ -1,0 +1,595 @@
+// L'île 3D du dashboard : le modèle low-poly de Lilian, rendu avec three.js.
+// C'est un module ES (pour importer three.js) : il s'exécute après les scripts classiques
+// et réutilise leurs fonctions (choisirSilhouette, etatDuPlant, adoucir, remplacerVueIle…).
+// Si WebGL manque ou si le modèle ne se charge pas, il ne fait rien : l'île SVG reste affichée.
+
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const FICHIER_MODELE = 'assets/low-poly/7-ile-complete-water.glb';
+
+// La nappe d'eau monte dans le cône de l'île avec l'humidité. Paliers fournis par Lilian avec le modèle :
+// Y = hauteur de la nappe, E = échelle horizontale à cette hauteur, pour que l'eau épouse le cône.
+const NAPPE_Y = [-0.95, -0.9, -0.85, -0.8, -0.75, -0.7, -0.65, -0.6, -0.55, -0.5, -0.45, -0.4, -0.35, -0.3];
+const NAPPE_ECHELLE = [0.801, 0.859, 0.91, 0.932, 0.97, 0.984, 1.004, 1.063, 1.129, 1.202, 1.271, 1.291, 1.303, 1.303];
+
+// Le modèle n'a qu'un exemplaire de chaque espèce. Un deuxième plant de la même espèce (nos deux Cistes)
+// reçoit une copie, posée à l'un de ces emplacements libres [x, z]. Positions provisoires, à confirmer avec Lilian.
+const EMPLACEMENTS_COPIES = [[-0.62, 0.62], [0.74, -0.6], [0.8, 0.62]];
+const ECHELLE_COPIE = 0.8;
+
+// Vue de départ : trois-quarts, depuis l'avant-droite et au-dessus
+const DIRECTION_CAMERA = new THREE.Vector3(1, 0.95, 1.6).normalize();
+const MARGE_MASSIF = 0.72; // < 1 : la sphère englobante est plus large que l'île vue de biais, on resserre
+const MARGE_PLANTE = 1.2; // la plante zoomée occupe à peu près le tiers du cadre, comme en SVG
+
+// Faire tourner l'île au doigt : de presque au-dessus jusqu'à un peu sous l'horizon (pour voir le cône rocheux)
+const ANGLE_MIN_ROTATION = 0.3; // en radians, mesuré depuis la verticale
+const ANGLE_MAX_ROTATION = 1.75;
+const SEUIL_GLISSER = 6; // en pixels : au-delà, le geste fait tourner l'île, ce n'est plus un toucher
+
+const AMPLITUDE_FLOTTEMENT = 0.03;
+const PERIODE_FLOTTEMENT = 6000; // en ms, la même que l'animation CSS de l'île SVG
+const INCLINAISON_SECHE = 0.3; // en radians, environ 17° : la plante assoiffée penche
+const DUREE_CHUTE_GOUTTE = 1400; // en ms
+
+// Le rendu « gravure » : contour à l'encre, ombrage en trois tons, couleurs ramenées vers le papier
+const EPAISSEUR_CONTOUR = 1.5; // en pixels d'écran, la même à tous les niveaux de zoom
+const ANGLE_ARETES = 35; // en degrés : on trace les arêtes de l'île plus vives que ça
+const DESATURATION = 0.6; // 0 : les couleurs de Lilian telles quelles, 1 : tout en gris
+const VERS_LE_PAPIER = 0.18; // on éclaircit un peu, comme une aquarelle sur la planche
+const TONS_OMBRAGE = [110, 190, 255]; // trois paliers de lumière, sans dégradé
+
+const COULEUR_GIVRE = new THREE.Color('#ffffff');
+
+// Les couleurs viennent de style.css : une seule source pour la page et l'île
+const couleurCss = (nom) => new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue(nom).trim());
+const PAPIER = couleurCss('--papier');
+const ENCRE = couleurCss('--encre');
+const ALERTE = couleurCss('--alerte');
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 600 / 520, 0.05, 50);
+const visee = new THREE.Vector3(); // le point que la caméra regarde
+const modele = new THREE.Group(); // tout ce qui flotte : l'île et ses plantes
+const rayon = new THREE.Raycaster();
+const pointeur = new THREE.Vector2();
+
+let canvas = null;
+let renderer = null;
+let controles = null; // la rotation de l'île au doigt ou à la souris
+let departPointeur = null; // où le dernier appui a commencé, pour distinguer toucher et rotation
+let ile = null; // l'objet "ile" du modèle
+let nappe = null; // l'objet "nappe" du modèle, ou null si le modèle n'en a pas
+let herbe = []; // pour chaque sommet de l'île : est-ce de l'herbe ?
+let sphereMassif = null;
+const originaux = new Map(); // nom de l'objet ("ciste"…) → l'objet du modèle
+const copies = new Map(); // "ciste#1" → la copie créée pour le deuxième Ciste
+let objetsParCode = new Map(); // code du plant → son objet 3D
+let zonesTactiles = []; // les boîtes invisibles que le rayon du toucher interroge
+let codeCadre = null; // la plante cadrée, ou null pour le massif
+let animation = null; // le déplacement de caméra en cours
+let amplitude = AMPLITUDE_FLOTTEMENT;
+
+// ---------- Démarrage ----------
+
+async function demarrer() {
+    if (!webglDisponible()) return;
+    try {
+        const gltf = await new GLTFLoader().loadAsync(FICHIER_MODELE);
+        preparerModele(gltf.scene);
+        installerRendu();
+    } catch (erreur) {
+        // Pas une panne : l'île SVG est déjà là et reste en place
+        console.warn('Île 3D indisponible, on garde l\'île SVG.', erreur.message);
+        if (canvas) canvas.remove();
+        return;
+    }
+    // tourneAuDoigt : le glisser fait tourner l'île, zoom.js ne s'en sert donc pas pour changer de plante
+    remplacerVueIle({ dessiner, cadrerPlante, cadrerMassif, planteSous, tourneAuDoigt: true });
+}
+
+function webglDisponible() {
+    try {
+        const essai = document.createElement('canvas');
+        return Boolean(essai.getContext('webgl2') || essai.getContext('webgl'));
+    } catch (erreur) {
+        return false;
+    }
+}
+
+// ---------- Préparer le modèle (une seule fois) ----------
+
+function preparerModele(racine) {
+    modele.add(racine);
+    scene.add(modele);
+
+    ile = racine.getObjectByName('ile');
+    if (!ile) throw new Error('objet "ile" absent du modèle');
+    herbe = repererHerbe(ile); // avant d'accorder les couleurs : on reconnaît l'herbe à son vert d'origine
+    garderCouleursOrigine(ile);
+
+    // Tous les autres objets du modèle sont des plantes. On les liste d'abord :
+    // equiperPlante leur ajoute des enfants, que traverse() visiterait sinon.
+    nappe = racine.getObjectByName('nappe') || null; // garde sa propre matière, "eau"
+    const plantes = [];
+    racine.traverse((objet) => {
+        if (objet.isMesh && objet !== ile && objet !== nappe) plantes.push(objet);
+    });
+    plantes.forEach((objet) => {
+        garderCouleursOrigine(objet);
+        poserSurSaBase(objet);
+        equiperPlante(objet);
+        objet.add(creerContour(objet.geometry));
+        objet.visible = false; // affichée seulement si un plant de l'API lui correspond
+        originaux.set(objet.name, objet);
+    });
+
+    // Le trait de l'île, ajouté seulement maintenant : traverse() l'aurait pris pour une plante
+    ile.add(creerAretes(ile.geometry), creerContour(ile.geometry));
+
+    // Une seule matière pour tout le modèle, à la place de celle du GLB
+    const matiere = creerMatiereGravure();
+    for (const objet of [ile, ...plantes]) objet.material = matiere;
+
+    const boite = new THREE.Box3().setFromObject(modele);
+    sphereMassif = boite.getBoundingSphere(new THREE.Sphere());
+}
+
+// On recolore les sommets à chaque état : on garde à côté les couleurs de Lilian, accordées à la planche
+function garderCouleursOrigine(objet) {
+    const couleurs = objet.geometry.getAttribute('color');
+    const origine = new Float32Array(couleurs.count * 3);
+    const couleur = new THREE.Color();
+    for (let i = 0; i < couleurs.count; i++) {
+        couleur.setRGB(couleurs.getX(i), couleurs.getY(i), couleurs.getZ(i));
+        griser(couleur, DESATURATION);
+        couleur.lerp(PAPIER, VERS_LE_PAPIER);
+        couleur.toArray(origine, i * 3);
+    }
+    objet.userData.couleursOrigine = origine;
+}
+
+// L'herbe : les sommets verts de l'île (la terre est brune, l'eau bleue).
+// Par la couleur plutôt que par l'orientation, pour attraper aussi la bordure d'herbe sur le flanc.
+function repererHerbe(objet) {
+    const couleurs = objet.geometry.getAttribute('color');
+    const resultat = [];
+    for (let i = 0; i < couleurs.count; i++) {
+        const [r, g, b] = [couleurs.getX(i), couleurs.getY(i), couleurs.getZ(i)];
+        resultat.push(g > r * 1.15 && g > b * 1.15);
+    }
+    return resultat;
+}
+
+// ---------- Le rendu gravure ----------
+
+// L'ombrage « toon » : la lumière tombe par paliers nets au lieu d'un dégradé, comme des aplats d'encre
+function creerMatiereGravure() {
+    const paliers = new THREE.DataTexture(new Uint8Array(TONS_OMBRAGE), TONS_OMBRAGE.length, 1, THREE.RedFormat);
+    paliers.minFilter = THREE.NearestFilter;
+    paliers.magFilter = THREE.NearestFilter; // sans ça, la carte serait lissée et les paliers fondus
+    paliers.needsUpdate = true;
+    return new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: paliers, side: THREE.DoubleSide });
+}
+
+// Le contour, technique de la « coque inversée » : une copie de l'objet en noir, gonflée de quelques pixels,
+// dont on ne dessine que l'intérieur (BackSide). Elle dépasse derrière l'objet et forme un trait autour.
+const matiereContour = new THREE.ShaderMaterial({
+    uniforms: {
+        couleur: { value: ENCRE },
+        epaisseur: { value: EPAISSEUR_CONTOUR },
+        resolution: { value: new THREE.Vector2(1, 1) },
+    },
+    vertexShader: `
+        uniform float epaisseur;
+        uniform vec2 resolution;
+        void main() {
+            vec4 position_ecran = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            // On pousse chaque sommet le long de sa normale, mesurée à l'écran : le trait garde la même épaisseur en pixels
+            vec3 normale_vue = normalize(normalMatrix * normal);
+            vec2 direction = normalize((projectionMatrix * vec4(normale_vue, 0.0)).xy + 1e-6);
+            position_ecran.xy += direction * epaisseur * 2.0 / resolution * position_ecran.w;
+            gl_Position = position_ecran;
+        }`,
+    fragmentShader: `
+        uniform vec3 couleur;
+        void main() { gl_FragColor = vec4(couleur, 1.0); }`,
+    side: THREE.BackSide,
+});
+
+function creerContour(geometrie) {
+    // Le modèle est en facettes plates : chaque triangle a ses propres sommets, donc ses propres normales.
+    // Gonflée telle quelle, la coque se fendrait à chaque arête. On soude les sommets et on lisse les normales.
+    const forme = new THREE.BufferGeometry();
+    forme.setAttribute('position', geometrie.getAttribute('position').clone());
+    const soudee = mergeVertices(forme);
+    soudee.computeVertexNormals();
+    const contour = new THREE.Mesh(soudee, matiereContour);
+    contour.name = 'contour';
+    contour.raycast = () => {}; // le toucher l'ignore
+    return contour;
+}
+
+// Les arêtes vives de l'île, en trait fin : on garde la lecture des facettes
+function creerAretes(geometrie) {
+    const aretes = new THREE.LineSegments(
+        new THREE.EdgesGeometry(geometrie, ANGLE_ARETES),
+        new THREE.LineBasicMaterial({ color: ENCRE, transparent: true, opacity: 0.35 }),
+    );
+    aretes.name = 'aretes';
+    aretes.raycast = () => {};
+    return aretes;
+}
+
+// Les sommets du modèle sont déjà placés dans le repère de l'île : le pivot de chaque plante est au centre de l'île.
+// On déplace la géométrie pour que le pivot soit au pied de la plante : elle pourra pencher depuis sa base.
+function poserSurSaBase(objet) {
+    objet.geometry.computeBoundingBox();
+    const boite = objet.geometry.boundingBox;
+    const pied = new THREE.Vector3((boite.min.x + boite.max.x) / 2, boite.min.y, (boite.min.z + boite.max.z) / 2);
+    objet.geometry.translate(-pied.x, -pied.y, -pied.z);
+    objet.position.add(pied);
+}
+
+// Chaque plante reçoit une zone tactile (une boîte invisible plus large qu'elle) et trois gouttes
+function equiperPlante(objet) {
+    const boite = objet.geometry.boundingBox;
+    const taille = boite.getSize(new THREE.Vector3());
+
+    const zone = new THREE.Mesh(
+        new THREE.BoxGeometry(taille.x * 1.3, taille.y * 1.3, taille.z * 1.3),
+        new THREE.MeshBasicMaterial({ visible: false }), // invisible, mais le rayon la touche quand même
+    );
+    zone.position.copy(boite.getCenter(new THREE.Vector3()));
+    zone.name = 'zone';
+
+    const gouttes = new THREE.Group();
+    const forme = new THREE.OctahedronGeometry(0.025);
+    const matiere = new THREE.MeshBasicMaterial({ color: ALERTE }); // un aplat vermillon, comme les autres alertes
+    for (const decalage of [-0.6, 0, 0.6]) {
+        const goutte = new THREE.Mesh(forme, matiere);
+        goutte.position.x = decalage * taille.x / 2;
+        goutte.scale.y = 1.5; // une goutte étirée vers le bas plutôt qu'un diamant
+        gouttes.add(goutte);
+    }
+    gouttes.visible = false;
+    gouttes.name = 'gouttes';
+
+    objet.add(zone, gouttes);
+    objet.userData.zone = zone;
+    objet.userData.gouttes = gouttes;
+    objet.userData.hauteur = taille.y;
+    objet.userData.inclinaisonVoulue = 0;
+}
+
+// ---------- Le rendu ----------
+
+function installerRendu() {
+    const svg = document.querySelector('#ile');
+    canvas = document.createElement('canvas');
+    canvas.id = 'ile3d';
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', svg.getAttribute('aria-label'));
+    svg.before(canvas);
+
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); // alpha : le quadrillage de la planche reste visible
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    scene.add(
+        new THREE.HemisphereLight(PAPIER, '#8a8478', 1.6), // la lumière du papier au-dessus, une ombre grise dessous
+        creerSoleil(),
+    );
+
+    document.querySelector('#scene').classList.add('en-3d'); // cache l'île SVG (style.css)
+    new ResizeObserver(ajusterTaille).observe(canvas);
+    ajusterTaille();
+    appliquerCadre(cadreDuMassif());
+    installerRotation();
+    canvas.addEventListener('pointermove', changerCurseur);
+    renderer.setAnimationLoop(rendreImage);
+}
+
+// OrbitControls fait tourner la caméra autour de l'île : on a l'impression de tourner l'objet lui-même
+function installerRotation() {
+    controles = new OrbitControls(camera, canvas);
+    controles.target = visee; // la même visée que le zoom : les deux restent d'accord
+    controles.enableDamping = true; // l'île continue un peu sur sa lancée, comme un objet qui a du poids
+    controles.dampingFactor = 0.08;
+    controles.enablePan = false; // l'île reste au centre
+    controles.enableZoom = false; // la molette fait défiler la page ; on zoome en touchant une plante
+    controles.minPolarAngle = ANGLE_MIN_ROTATION;
+    controles.maxPolarAngle = ANGLE_MAX_ROTATION;
+    canvas.addEventListener('pointerdown', (evenement) => {
+        departPointeur = { x: evenement.clientX, y: evenement.clientY };
+    });
+}
+
+function creerSoleil() {
+    const soleil = new THREE.DirectionalLight('#ffffff', 2.4);
+    soleil.position.set(-2, 4, 3); // en haut à gauche, comme la lumière de l'île SVG
+    return soleil;
+}
+
+function ajusterTaille() {
+    const largeur = canvas.clientWidth;
+    const hauteur = canvas.clientHeight;
+    if (largeur === 0 || hauteur === 0) return;
+    renderer.setSize(largeur, hauteur, false);
+    matiereContour.uniforms.resolution.value.set(largeur, hauteur);
+    camera.aspect = largeur / hauteur;
+    camera.updateProjectionMatrix();
+    // Le cadre dépend des proportions de l'écran : on le recalcule (sauf pendant un zoom, qui y arrivera seul)
+    if (!animation) appliquerCadre(codeCadre ? cadreDeLaPlante(codeCadre) : cadreDuMassif());
+}
+
+// Une image : flottement, caméra, plantes qui penchent, gouttes qui tombent
+function rendreImage(maintenant) {
+    const mouvement = dureeAnimation() > 0;
+
+    // Le flottement s'arrête doucement pendant le zoom, comme l'île SVG
+    const amplitudeVoulue = codeCadre || !mouvement ? 0 : AMPLITUDE_FLOTTEMENT;
+    amplitude += (amplitudeVoulue - amplitude) * 0.05;
+    modele.position.y = Math.sin(maintenant / PERIODE_FLOTTEMENT * Math.PI * 2) * amplitude;
+
+    if (animation) avancerCamera(maintenant);
+    // Rotation libre sur le massif comme en vue plante (autour de la plante zoomée), sauf pendant un zoom
+    controles.enabled = !animation;
+    if (controles.enabled) controles.update();
+    else camera.lookAt(visee);
+
+    for (const objet of objetsParCode.values()) {
+        objet.rotation.z += (objet.userData.inclinaisonVoulue - objet.rotation.z) * (mouvement ? 0.05 : 1);
+        if (objet.userData.gouttes.visible) faireTomberGouttes(objet, mouvement ? maintenant : 0);
+    }
+
+    renderer.render(scene, camera);
+}
+
+function faireTomberGouttes(objet, maintenant) {
+    const hauteur = objet.userData.hauteur;
+    objet.userData.gouttes.children.forEach((goutte, i) => {
+        // Chaque goutte a son propre décalage dans le temps : elles ne tombent pas ensemble
+        const avancement = (maintenant / DUREE_CHUTE_GOUTTE + i / 3) % 1;
+        goutte.position.y = hauteur * (1.25 - avancement);
+    });
+}
+
+// ---------- Dessiner les données (appelé à chaque rafraîchissement) ----------
+
+function dessiner(plants, mesures) {
+    canvas.dataset.etat = mesures.etat;
+    colorerIle(mesures);
+    reglerNappe(mesures.humidite);
+
+    for (const objet of [...originaux.values(), ...copies.values()]) objet.visible = false;
+    objetsParCode = new Map();
+    zonesTactiles = [];
+
+    for (const { plant, objet } of associerPlants(plants)) {
+        const etat = etatDuPlant(plant);
+        objet.visible = true;
+        colorerPlante(objet, etat);
+        objet.userData.inclinaisonVoulue = etat === 'dry' ? INCLINAISON_SECHE : 0;
+        objet.userData.gouttes.visible = etat === 'wet';
+        objet.userData.zone.userData.code = plant.code;
+        objetsParCode.set(plant.code, objet);
+        zonesTactiles.push(objet.userData.zone);
+    }
+}
+
+// Chaque plant prend l'objet de son espèce, reconnue par son nom scientifique (la même règle que l'île SVG)
+function associerPlants(plants) {
+    const exemplairesPris = new Map(); // nom de l'objet → nombre de plants qui l'utilisent déjà
+    const associations = [];
+    for (const plant of plants) {
+        const nom = choisirSilhouette(plant).classe;
+        if (!originaux.has(nom)) continue; // espèce sans modèle 3D : le plant reste dans les fiches
+        const rang = exemplairesPris.get(nom) || 0;
+        exemplairesPris.set(nom, rang + 1);
+        associations.push({ plant, objet: exemplaire(nom, rang) });
+    }
+    return associations;
+}
+
+// Le 1er plant prend l'objet "ciste", le 2e prend "ciste-2" si Lilian l'a modélisé, sinon une copie
+function exemplaire(nom, rang) {
+    if (rang === 0) return originaux.get(nom);
+    return originaux.get(nom + '-' + (rang + 1)) || copieDe(nom, rang);
+}
+
+function copieDe(nom, rang) {
+    const cle = nom + '#' + rang;
+    if (copies.has(cle)) return copies.get(cle);
+
+    const original = originaux.get(nom);
+    const copie = original.clone(); // les enfants (zone, gouttes, contour) sont copiés aussi
+    copie.geometry = original.geometry.clone(); // sa propre géométrie, pour avoir ses propres couleurs
+    copie.userData = {
+        ...original.userData,
+        zone: copie.getObjectByName('zone'),
+        gouttes: copie.getObjectByName('gouttes'),
+        inclinaisonVoulue: 0,
+    };
+    copie.userData.zone.userData = {};
+
+    const [x, z] = EMPLACEMENTS_COPIES[copies.size % EMPLACEMENTS_COPIES.length];
+    copie.position.set(x, hauteurDuSol(x, z, original.parent), z);
+    copie.scale.setScalar(ECHELLE_COPIE);
+    copie.rotation.y = 1.3 + copies.size; // tournée : on ne voit pas tout de suite que c'est la même plante
+    original.parent.add(copie);
+    copies.set(cle, copie);
+    return copie;
+}
+
+// La hauteur du dessus de l'île en (x, z), dans le repère de parent : on lâche un rayon vertical depuis le ciel
+function hauteurDuSol(x, z, parent) {
+    modele.updateMatrixWorld(true);
+    const sonde = new THREE.Raycaster(new THREE.Vector3(x, 5, z), new THREE.Vector3(0, -1, 0));
+    const impact = sonde.intersectObject(ile, false)[0];
+    return impact ? parent.worldToLocal(impact.point).y : 0;
+}
+
+// ---------- La nappe (fonction de Lilian, adaptée) ----------
+
+// Deux changements par rapport à la version de Lilian :
+// - on divise par HUMIDITE_MAX (30 %, commun.js) et pas par 100 : le sol tourne autour de 15 %,
+//   avec /100 la nappe resterait toujours au fond ;
+// - sonde muette (null) : on cache la nappe au lieu de la poser à 0 %, qui ferait croire à un sol sec.
+function reglerNappe(humidite) {
+    if (!nappe) return;
+    nappe.visible = humidite !== null;
+    if (humidite === null) return;
+
+    const remplissage = Math.min(1, Math.max(0, humidite / HUMIDITE_MAX));
+    // Entre deux paliers du tableau, on interpole l'échelle en ligne droite
+    const position = remplissage * (NAPPE_Y.length - 1);
+    const i = Math.min(Math.floor(position), NAPPE_Y.length - 2);
+    const t = position - i;
+    const echelle = NAPPE_ECHELLE[i] + (NAPPE_ECHELLE[i + 1] - NAPPE_ECHELLE[i]) * t;
+    nappe.position.y = NAPPE_Y[0] + (NAPPE_Y[NAPPE_Y.length - 1] - NAPPE_Y[0]) * remplissage;
+    nappe.scale.set(echelle, 1, echelle);
+}
+
+// ---------- Les couleurs selon l'état ----------
+
+// Applique une transformation à la couleur d'origine de chaque sommet
+function recolorer(objet, transformer) {
+    const couleurs = objet.geometry.getAttribute('color');
+    const origine = objet.userData.couleursOrigine;
+    const couleur = new THREE.Color();
+    for (let i = 0; i < couleurs.count; i++) {
+        couleur.setRGB(origine[i * 3], origine[i * 3 + 1], origine[i * 3 + 2]);
+        transformer(couleur, i);
+        couleurs.setXYZ(i, couleur.r, couleur.g, couleur.b);
+    }
+    couleurs.needsUpdate = true;
+}
+
+// L'herbe prend la couleur de l'état du massif (variables --herbe-2 de style.css), le givre la blanchit sous 5 °C
+function colorerIle(mesures) {
+    const couleurHerbe = new THREE.Color(getComputedStyle(canvas).getPropertyValue('--herbe-2').trim());
+    const froid = mesures.temperature !== null && mesures.temperature < 5;
+    recolorer(ile, (couleur, i) => {
+        if (mesures.etat === 'unknown') {
+            griser(couleur, 0.8); // sans données, toute l'île passe au gris
+            return;
+        }
+        if (!herbe[i]) return;
+        if (mesures.etat !== 'ok') couleur.lerp(couleurHerbe, 0.7);
+        if (froid) couleur.lerp(COULEUR_GIVRE, 0.5);
+    });
+}
+
+// Un seul accent : la plante en difficulté (trop sèche ou trop humide) prend le vermillon
+function colorerPlante(objet, etat) {
+    recolorer(objet, (couleur) => {
+        if (etat === 'dry' || etat === 'wet') couleur.lerp(ALERTE, 0.45);
+        if (etat === 'unknown') griser(couleur, 0.85);
+    });
+}
+
+function griser(couleur, force) {
+    const gris = couleur.r * 0.3 + couleur.g * 0.59 + couleur.b * 0.11;
+    couleur.lerp(new THREE.Color(gris, gris, gris), force);
+}
+
+// ---------- Le zoom : la caméra glisse vers la plante ----------
+
+function cadreDuMassif() {
+    return cadreAutourDe(sphereMassif.center, sphereMassif.radius * MARGE_MASSIF);
+}
+
+function cadreDeLaPlante(code) {
+    const objet = objetsParCode.get(code);
+    if (!objet) return cadreDuMassif(); // plant sans modèle 3D : on reste sur le massif
+    modele.updateMatrixWorld(true);
+    const boite = objet.geometry.boundingBox.clone().applyMatrix4(objet.matrixWorld);
+    const sphere = boite.getBoundingSphere(new THREE.Sphere());
+    return cadreAutourDe(sphere.center, sphere.radius * MARGE_PLANTE);
+}
+
+// Recule la caméra juste assez pour qu'une sphère de ce rayon tienne dans l'écran, en largeur comme en hauteur
+function cadreAutourDe(centre, rayonSphere) {
+    const demiAngleVertical = THREE.MathUtils.degToRad(camera.fov) / 2;
+    const demiAngleHorizontal = Math.atan(Math.tan(demiAngleVertical) * camera.aspect);
+    const distance = rayonSphere / Math.sin(Math.min(demiAngleVertical, demiAngleHorizontal));
+    return {
+        visee: centre.clone(),
+        position: centre.clone().addScaledVector(directionDeVue(), distance),
+    };
+}
+
+// On garde l'angle choisi en tournant l'île : le zoom avance dans la direction où l'on regarde déjà
+function directionDeVue() {
+    const direction = camera.position.clone().sub(visee);
+    return direction.lengthSq() > 0 ? direction.normalize() : DIRECTION_CAMERA.clone();
+}
+
+function appliquerCadre(cadre) {
+    animation = null;
+    camera.position.copy(cadre.position);
+    visee.copy(cadre.visee);
+}
+
+function cadrerPlante(code) {
+    codeCadre = code;
+    animerCamera(cadreDeLaPlante(code));
+}
+
+function cadrerMassif() {
+    codeCadre = null;
+    animerCamera(cadreDuMassif());
+}
+
+function animerCamera(cible) {
+    animation = {
+        depart: { position: camera.position.clone(), visee: visee.clone() },
+        cible: cible,
+        debut: performance.now(),
+        duree: dureeAnimation(),
+    };
+}
+
+// La même courbe adoucir() que le zoom SVG : les deux vues ont le même rythme
+function avancerCamera(maintenant) {
+    const { depart, cible, debut, duree } = animation;
+    const t = duree === 0 ? 1 : Math.min(1, (maintenant - debut) / duree);
+    const e = adoucir(t);
+    camera.position.lerpVectors(depart.position, cible.position, e);
+    visee.lerpVectors(depart.visee, cible.visee, e);
+    if (t === 1) animation = null;
+}
+
+// ---------- Toucher une plante ----------
+
+// Un clic qui termine une rotation n'est pas un toucher de plante
+function planteSous(evenement) {
+    if (departPointeur && Math.hypot(evenement.clientX - departPointeur.x, evenement.clientY - departPointeur.y) > SEUIL_GLISSER) {
+        return null;
+    }
+    return plantePointee(evenement);
+}
+
+// Un rayon part de la caméra, à travers le point touché, et on regarde quelle zone tactile il traverse en premier
+function plantePointee(evenement) {
+    if (evenement.target !== canvas) return null; // un clic sur une carte ou un bouton par-dessus l'île
+    const rect = canvas.getBoundingClientRect();
+    pointeur.set(
+        ((evenement.clientX - rect.left) / rect.width) * 2 - 1,
+        -((evenement.clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    rayon.setFromCamera(pointeur, camera);
+    const touchee = rayon.intersectObjects(zonesTactiles, false)[0];
+    return touchee ? touchee.object.userData.code : null;
+}
+
+// Sur ordinateur : une main au-dessus d'une plante, une main qui saisit ailleurs (l'île se fait tourner)
+function changerCurseur(evenement) {
+    const plante = plantePointee(evenement);
+    canvas.style.cursor = plante && plante !== codeCadre ? 'pointer' : 'grab';
+}
+
+demarrer();
