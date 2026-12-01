@@ -172,13 +172,12 @@ function tete(x, y) {
     ];
 }
 
-// Chaque espèce a sa silhouette, reconnue d'après son nom scientifique
+// Chaque espèce a sa silhouette, retrouvée par le nom que lui donne classeEspece (commun.js)
 const SILHOUETTES = [
-    { motif: /aloe/i, classe: 'aloes', dessiner: () => eventail(9, 75, 50, 7) },
-    { motif: /echeveria/i, classe: 'echeveria', dessiner: () => [...eventail(7, 85, 30, 13), ...eventail(5, 45, 22, 10)] },
-    { motif: /sempervivum/i, classe: 'joubarbe', dessiner: () => [...eventail(8, 85, 20, 7), ...eventail(5, 45, 14, 6)] },
+    { classe: 'aloes', dessiner: () => eventail(9, 75, 50, 7) },
+    { classe: 'echeveria', dessiner: () => [...eventail(7, 85, 30, 13), ...eventail(5, 45, 22, 10)] },
+    { classe: 'joubarbe', dessiner: () => [...eventail(8, 85, 20, 7), ...eventail(5, 45, 14, 6)] },
     {
-        motif: /euphorbia/i,
         classe: 'euphorbe',
         dessiner: () => {
             const formes = eventail(7, 60, 28, 5);
@@ -190,7 +189,6 @@ const SILHOUETTES = [
         },
     },
     {
-        motif: /cistus/i,
         classe: 'ciste',
         dessiner: () => [...eventail(10, 80, 42, 12), ...fleur(-16, -34, 11), ...fleur(14, -42, 12), ...fleur(2, -22, 9)],
     },
@@ -198,8 +196,8 @@ const SILHOUETTES = [
 const SILHOUETTE_PAR_DEFAUT = { classe: 'generique', dessiner: () => eventail(7, 70, 40, 10) };
 
 function choisirSilhouette(plant) {
-    const nom = plant.species.scientific_name || plant.species.slug || '';
-    return SILHOUETTES.find((silhouette) => silhouette.motif.test(nom)) || SILHOUETTE_PAR_DEFAUT;
+    const classe = classeEspece(plant);
+    return SILHOUETTES.find((silhouette) => silhouette.classe === classe) || SILHOUETTE_PAR_DEFAUT;
 }
 
 // Un plant sur l'île : sa silhouette, ses gouttes (visibles si trop humide) et son numéro de planche

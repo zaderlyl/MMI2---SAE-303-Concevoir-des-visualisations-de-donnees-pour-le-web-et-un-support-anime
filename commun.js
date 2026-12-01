@@ -91,6 +91,22 @@ function decrireGroupe(noms, verbeSingulier, verbePluriel) {
     return noms.length + ' plants ' + verbePluriel;
 }
 
+// L'espèce d'un plant, reconnue d'après son nom scientifique. Le nom obtenu ("ciste"…) sert partout :
+// la silhouette de l'île SVG (ile.js) et l'objet du modèle 3D (scene3d.js, ar.js)
+const ESPECES = [
+    { motif: /aloe/i, classe: 'aloes' },
+    { motif: /echeveria/i, classe: 'echeveria' },
+    { motif: /sempervivum/i, classe: 'joubarbe' },
+    { motif: /euphorbia/i, classe: 'euphorbe' },
+    { motif: /cistus/i, classe: 'ciste' },
+];
+
+function classeEspece(plant) {
+    const nom = plant.species.scientific_name || plant.species.slug || '';
+    const espece = ESPECES.find((candidate) => candidate.motif.test(nom));
+    return espece ? espece.classe : 'generique';
+}
+
 const LIBELLES_ETAT = {
     ok: 'Sol correct',
     dry: 'Trop sec',
@@ -154,3 +170,22 @@ function calculerNormalesPlates(objet) {
     objet.geometry = objet.geometry.toNonIndexed();
     objet.geometry.computeVertexNormals();
 }
+
+// Les sommets du modèle sont déjà placés dans le repère de l'île : le pivot de chaque plante est au centre de l'île.
+// On déplace la géométrie pour que le pivot soit au pied de la plante : elle pourra pencher ou grandir depuis sa base.
+// Pas de "new THREE.Vector3" ici : dans le dashboard, THREE n'existe que dans le module scene3d.js.
+// On part d'un vecteur de la boîte (clone) : il vient du bon three.js, celui du dashboard ou celui d'A-Frame.
+function poserSurSaBase(objet) {
+    objet.geometry.computeBoundingBox();
+    const boite = objet.geometry.boundingBox;
+    const pied = boite.min.clone(); // y : le bas de la plante
+    pied.x = (boite.min.x + boite.max.x) / 2;
+    pied.z = (boite.min.z + boite.max.z) / 2;
+    objet.geometry.translate(-pied.x, -pied.y, -pied.z);
+    objet.position.add(pied);
+}
+
+// Le modèle n'a qu'un exemplaire de chaque espèce. Un deuxième plant de la même espèce (nos deux Cistes)
+// reçoit une copie, posée à l'un de ces emplacements libres [x, z]. Positions provisoires, à confirmer avec Lilian.
+const EMPLACEMENTS_COPIES = [[-0.62, 0.62], [0.74, -0.6], [0.8, 0.62]];
+const ECHELLE_COPIE = 0.8;

@@ -115,7 +115,15 @@ function creerCarte(plant, numero) {
     return carte;
 }
 
-// L'île de Lilian, posée sur notre tracker seulement
+// ---------- L'île de Lilian et ses plantes ----------
+
+let ileChargee = false; // le GLB pèse lourd en 4G : tant qu'il n'est pas là, on le dit
+let sol = null; // l'objet "ile" du modèle : le sol où l'on pose la copie du deuxième Ciste
+const originaux = new Map(); // nom de l'objet ("ciste"…) -> la plante du modèle
+const copies = new Map(); // "ciste#1" -> la copie créée pour le deuxième Ciste
+let objetsParCode = new Map(); // code du plant -> son objet 3D : l'arbre y accroche ses branches
+
+// L'île, posée sur notre tracker seulement
 function creerIle() {
     const ile = document.createElement('a-entity');
     ile.setAttribute('gltf-model', 'assets/low-poly/ile-web.glb');
@@ -123,14 +131,79 @@ function creerIle() {
     ile.setAttribute('rotation', '90 0 0');
     ile.setAttribute('scale', [ILE_ECHELLE, ILE_ECHELLE, ILE_ECHELLE].join(' '));
     ile.setAttribute('position', '0 0 ' + ILE_HAUTEUR);
-
-    // Le GLB n'a pas de normales (voir assets/low-poly/README.md) : sans elles, l'île est noire
-    ile.addEventListener('model-loaded', (evenement) => {
-        evenement.detail.model.traverse((objet) => {
-            if (objet.isMesh) calculerNormalesPlates(objet);
-        });
-    });
+    ile.addEventListener('model-loaded', (evenement) => preparerIle(evenement.detail.model));
     return ile;
+}
+
+// Même lecture du modèle que le dashboard (scene3d.js) : "ile" est le sol, "nappe" l'eau, le reste des plantes
+function preparerIle(racine) {
+    // Le GLB n'a pas de normales (voir assets/low-poly/README.md) : sans elles, l'île est noire
+    racine.traverse((objet) => {
+        if (objet.isMesh) calculerNormalesPlates(objet);
+    });
+    sol = racine.getObjectByName('ile');
+    const nappe = racine.getObjectByName('nappe');
+    const plantes = [];
+    racine.traverse((objet) => {
+        if (objet.isMesh && objet !== sol && objet !== nappe) plantes.push(objet);
+    });
+    for (const objet of plantes) {
+        poserSurSaBase(objet); // pivot au pied : la plante choisie grandit depuis le sol (ar-arbre.js)
+        objet.visible = false; // affichée seulement si un plant de l'API lui correspond
+        originaux.set(objet.name, objet);
+    }
+
+    ileChargee = true;
+    if (visible) {
+        statut.textContent = MESSAGE_TOUCHER;
+        if (plantsVisibles) placerPlantes(plantsVisibles);
+        if (arbreDeplie()) remplirArbreDe(); // les branches peuvent maintenant partir des plantes
+    }
+}
+
+// Chaque plant prend l'objet de son espèce (même règle que le dashboard, classeEspece dans commun.js)
+function placerPlantes(plants) {
+    if (!ileChargee || visible.tracker.slug !== MON_TRACKER) return; // l'île n'est que sur notre tracker
+    for (const objet of [...originaux.values(), ...copies.values()]) objet.visible = false;
+    objetsParCode = new Map();
+    const exemplairesPris = new Map(); // nom de l'objet -> nombre de plants qui l'utilisent déjà
+    for (const plant of plants) {
+        const nom = classeEspece(plant);
+        if (!originaux.has(nom)) continue; // espèce sans modèle 3D : sa branche partira du centre
+        const rang = exemplairesPris.get(nom) || 0;
+        exemplairesPris.set(nom, rang + 1);
+        // Le 1er plant prend "ciste", le 2e "ciste-2" si Lilian l'a modélisé, sinon une copie
+        const objet = rang === 0 ? originaux.get(nom) : originaux.get(nom + '-' + (rang + 1)) || copieDe(nom, rang);
+        objet.visible = true;
+        objetsParCode.set(plant.code, objet);
+    }
+}
+
+function copieDe(nom, rang) {
+    const cle = nom + '#' + rang;
+    if (copies.has(cle)) return copies.get(cle);
+    const original = originaux.get(nom);
+    const copie = original.clone(); // même géométrie et même matière : en AR, on ne recolore pas les plantes
+    const [x, z] = EMPLACEMENTS_COPIES[copies.size % EMPLACEMENTS_COPIES.length];
+    copie.position.set(x, hauteurDuSol(x, z), z);
+    copie.scale.setScalar(ECHELLE_COPIE);
+    copie.rotation.y = 1.3 + copies.size; // tournée : on ne voit pas tout de suite que c'est la même plante
+    original.parent.add(copie);
+    copies.set(cle, copie);
+    return copie;
+}
+
+// La hauteur de l'herbe en (x, z), dans le repère des plantes. On lâche un rayon vertical sur une copie
+// du sol hors de la scène : sa position dans le monde ne compte pas, et quand MindAR a perdu le tracker,
+// l'ancre est écrasée à zéro (on ne pourrait pas calculer dans le monde).
+function hauteurDuSol(x, z) {
+    sol.updateMatrix();
+    const versLeSol = sol.matrix.clone().invert(); // du repère des plantes vers celui du sol
+    const haut = new THREE.Vector3(x, 5, z).applyMatrix4(versLeSol);
+    const bas = new THREE.Vector3(x, -5, z).applyMatrix4(versLeSol);
+    const rayon = new THREE.Raycaster(haut, bas.sub(haut).normalize());
+    const impact = rayon.intersectObject(new THREE.Mesh(sol.geometry, sol.material), false)[0];
+    return impact ? impact.point.applyMatrix4(sol.matrix).y : 0;
 }
 
 // ---------- Les mesures du tracker visé : l'arbre, puis la carte d'une plante ----------
@@ -164,6 +237,7 @@ async function afficherPlants(cible) {
         if (visible !== cible) return;
         plantsVisibles = plants;
         lectureEchouee = false;
+        placerPlantes(plants);
     } catch (erreur) {
         console.error(erreur);
         if (visible !== cible) return;
@@ -180,7 +254,7 @@ function remplirArbreDe() {
     if (lectureEchouee) message = 'Mesures indisponibles pour le moment';
     else if (!plantsVisibles) message = 'Lecture des mesures…';
     else if (plantsVisibles.length === 0) message = 'Aucun plant rattaché à ce tracker';
-    remplirArbre(plantsVisibles || [], message);
+    remplirArbre(plantsVisibles || [], message, objetsParCode);
     marquerNoeudChoisi();
 }
 
@@ -213,7 +287,8 @@ function trackerTrouve(cible) {
         lectureEchouee = false;
     }
     visible = cible;
-    statut.textContent = MESSAGE_TOUCHER;
+    const ileAttendue = cible.tracker.slug === MON_TRACKER && !ileChargee;
+    statut.textContent = ileAttendue ? 'Chargement de l\'île…' : MESSAGE_TOUCHER;
     statut.hidden = false;
     afficherPlants(cible);
 }

@@ -533,10 +533,12 @@ body {
     stroke-width: 1.5;
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
-    transition: stroke-dashoffset 250ms ease-out;
-    transition-delay: calc(var(--rang) * 70ms);
+    /* Le dessin attend son tour (--rang) ; l'effacement d'un trait, lui, est immédiat */
+    transition: stroke-dashoffset 250ms ease-out calc(var(--rang) * 70ms), stroke-opacity 200ms;
 }
 #arbre.ouvert .branche { stroke-dashoffset: 0; }
+/* Une carte est ouverte : les traits des autres plantes s'effacent (ar-arbre.js) */
+.branche.estompee { stroke-opacity: 0.15; }
 
 /* Le conteneur est déplacé à chaque image par JavaScript (transform), sans transition */
 .noeud { position: absolute; left: 0; top: 0; pointer-events: auto; --couleur-etat: var(--unknown); }

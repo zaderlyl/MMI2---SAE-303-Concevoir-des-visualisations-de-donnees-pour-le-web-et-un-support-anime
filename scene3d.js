@@ -16,11 +16,6 @@ const FICHIER_MODELE = 'assets/low-poly/ile-web.glb';
 const NAPPE_Y = [-0.95, -0.9, -0.85, -0.8, -0.75, -0.7, -0.65, -0.6, -0.55, -0.5, -0.45, -0.4, -0.35, -0.3];
 const NAPPE_ECHELLE = [0.801, 0.859, 0.91, 0.932, 0.97, 0.984, 1.004, 1.063, 1.129, 1.202, 1.271, 1.291, 1.303, 1.303];
 
-// Le modèle n'a qu'un exemplaire de chaque espèce. Un deuxième plant de la même espèce (nos deux Cistes)
-// reçoit une copie, posée à l'un de ces emplacements libres [x, z]. Positions provisoires, à confirmer avec Lilian.
-const EMPLACEMENTS_COPIES = [[-0.62, 0.62], [0.74, -0.6], [0.8, 0.62]];
-const ECHELLE_COPIE = 0.8;
-
 // Vue de départ : trois-quarts, depuis l'avant-droite et au-dessus
 const DIRECTION_CAMERA = new THREE.Vector3(1, 0.95, 1.6).normalize();
 const MARGE_MASSIF = 0.72; // < 1 : la sphère englobante est plus large que l'île vue de biais, on resserre
@@ -242,16 +237,6 @@ function creerAretes(geometrie) {
     aretes.name = 'aretes';
     aretes.raycast = () => {};
     return aretes;
-}
-
-// Les sommets du modèle sont déjà placés dans le repère de l'île : le pivot de chaque plante est au centre de l'île.
-// On déplace la géométrie pour que le pivot soit au pied de la plante : elle pourra pencher depuis sa base.
-function poserSurSaBase(objet) {
-    objet.geometry.computeBoundingBox();
-    const boite = objet.geometry.boundingBox;
-    const pied = new THREE.Vector3((boite.min.x + boite.max.x) / 2, boite.min.y, (boite.min.z + boite.max.z) / 2);
-    objet.geometry.translate(-pied.x, -pied.y, -pied.z);
-    objet.position.add(pied);
 }
 
 // Chaque plante reçoit une zone tactile (une boîte invisible plus large qu'elle) et trois gouttes
