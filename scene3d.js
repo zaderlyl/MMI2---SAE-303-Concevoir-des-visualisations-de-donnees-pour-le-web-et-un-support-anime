@@ -11,11 +11,6 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 // Version allégée du modèle de Lilian (7-ile-complete-water.glb), voir assets/low-poly/README.md
 const FICHIER_MODELE = 'assets/low-poly/ile-web.glb';
 
-// La nappe d'eau monte dans le cône de l'île avec l'humidité. Paliers fournis par Lilian avec le modèle :
-// Y = hauteur de la nappe, E = échelle horizontale à cette hauteur, pour que l'eau épouse le cône.
-const NAPPE_Y = [-0.95, -0.9, -0.85, -0.8, -0.75, -0.7, -0.65, -0.6, -0.55, -0.5, -0.45, -0.4, -0.35, -0.3];
-const NAPPE_ECHELLE = [0.801, 0.859, 0.91, 0.932, 0.97, 0.984, 1.004, 1.063, 1.129, 1.202, 1.271, 1.291, 1.303, 1.303];
-
 // Vue de départ : trois-quarts, depuis l'avant-droite et au-dessus
 const DIRECTION_CAMERA = new THREE.Vector3(1, 0.95, 1.6).normalize();
 const MARGE_MASSIF = 0.72; // < 1 : la sphère englobante est plus large que l'île vue de biais, on resserre
@@ -28,8 +23,6 @@ const SEUIL_GLISSER = 6; // en pixels : au-delà, le geste fait tourner l'île, 
 
 const AMPLITUDE_FLOTTEMENT = 0.03;
 const PERIODE_FLOTTEMENT = 6000; // en ms, la même que l'animation CSS de l'île SVG
-const INCLINAISON_SECHE = 0.3; // en radians, environ 17° : la plante assoiffée penche
-const DUREE_CHUTE_GOUTTE = 1400; // en ms
 
 // Le rendu « illustration » : contour fin, ombrage en trois tons doux, lumière chaude de fin de journée
 const EPAISSEUR_CONTOUR = 1.2; // en pixels d'écran, la même à tous les niveaux de zoom
@@ -46,6 +39,7 @@ const LUMIERE = couleurCss('--lumiere');
 const ENCRE = couleurCss('--encre');
 const SEC = couleurCss('--dry');
 const HUMIDE = couleurCss('--wet');
+const PALETTE = { sec: SEC, humide: HUMIDE }; // pour colorerPlante (commun.js)
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 600 / 520, 0.05, 50);
@@ -375,21 +369,12 @@ function mettreEnAvant(objet, survolee, mouvement) {
     objet.getObjectByName('contour').material = enAvant ? matiereSurlignage : matiereContour;
 }
 
-function faireTomberGouttes(objet, maintenant) {
-    const hauteur = objet.userData.hauteur;
-    objet.userData.gouttes.children.forEach((goutte, i) => {
-        // Chaque goutte a son propre décalage dans le temps : elles ne tombent pas ensemble
-        const avancement = (maintenant / DUREE_CHUTE_GOUTTE + i / 3) % 1;
-        goutte.position.y = hauteur * (1.25 - avancement);
-    });
-}
-
 // ---------- Dessiner les données (appelé à chaque rafraîchissement) ----------
 
 function dessiner(plants, mesures) {
     canvas.dataset.etat = mesures.etat;
     colorerIle(mesures);
-    reglerNappe(mesures.humidite);
+    reglerNappe(nappe, mesures.humidite);
 
     for (const objet of [...originaux.values(), ...copies.values()]) objet.visible = false;
     objetsParCode = new Map();
@@ -398,7 +383,7 @@ function dessiner(plants, mesures) {
     for (const { plant, objet } of associerPlants(plants)) {
         const etat = etatDuPlant(plant);
         objet.visible = true;
-        colorerPlante(objet, etat);
+        colorerPlante(objet, etat, PALETTE);
         objet.userData.inclinaisonVoulue = etat === 'dry' ? INCLINAISON_SECHE : 0;
         objet.userData.gouttes.visible = etat === 'wet';
         objet.userData.zone.userData.code = plant.code;
@@ -463,47 +448,13 @@ function hauteurDuSol(x, z, parent) {
     return impact ? parent.worldToLocal(impact.point).y : 0;
 }
 
-// ---------- La nappe (fonction de Lilian, adaptée) ----------
-
-// Deux changements par rapport à la version de Lilian :
-// - on divise par HUMIDITE_MAX (30 %, commun.js) et pas par 100 : le sol tourne autour de 15 %,
-//   avec /100 la nappe resterait toujours au fond ;
-// - sonde muette (null) : on cache la nappe au lieu de la poser à 0 %, qui ferait croire à un sol sec.
-function reglerNappe(humidite) {
-    if (!nappe) return;
-    nappe.visible = humidite !== null;
-    if (humidite === null) return;
-
-    const remplissage = Math.min(1, Math.max(0, humidite / HUMIDITE_MAX));
-    // Entre deux paliers du tableau, on interpole l'échelle en ligne droite
-    const position = remplissage * (NAPPE_Y.length - 1);
-    const i = Math.min(Math.floor(position), NAPPE_Y.length - 2);
-    const t = position - i;
-    const echelle = NAPPE_ECHELLE[i] + (NAPPE_ECHELLE[i + 1] - NAPPE_ECHELLE[i]) * t;
-    nappe.position.y = NAPPE_Y[0] + (NAPPE_Y[NAPPE_Y.length - 1] - NAPPE_Y[0]) * remplissage;
-    nappe.scale.set(echelle, 1, echelle);
-}
-
 // ---------- Les couleurs selon l'état ----------
-
-// Applique une transformation à la couleur d'origine de chaque sommet
-function recolorer(objet, transformer) {
-    const couleurs = objet.geometry.getAttribute('color');
-    const origine = objet.userData.couleursOrigine;
-    const couleur = new THREE.Color();
-    for (let i = 0; i < couleurs.count; i++) {
-        couleur.setRGB(origine[i * 3], origine[i * 3 + 1], origine[i * 3 + 2]);
-        transformer(couleur, i);
-        couleurs.setXYZ(i, couleur.r, couleur.g, couleur.b);
-    }
-    couleurs.needsUpdate = true;
-}
 
 // L'herbe prend la couleur de l'état du massif (variables --herbe-2 de style.css), le givre la blanchit sous 5 °C
 function colorerIle(mesures) {
     const couleurHerbe = new THREE.Color(getComputedStyle(canvas).getPropertyValue('--herbe-2').trim());
     const froid = mesures.temperature !== null && mesures.temperature < 5;
-    recolorer(ile, (couleur, i) => {
+    recolorer(ile, new THREE.Color(), (couleur, i) => {
         if (mesures.etat === 'unknown') {
             griser(couleur, 0.8); // sans données, toute l'île passe au gris
             return;
@@ -513,20 +464,6 @@ function colorerIle(mesures) {
         couleur.lerp(couleurHerbe, mesures.etat === 'ok' ? 0.55 : 0.7);
         if (froid) couleur.lerp(COULEUR_GIVRE, 0.5);
     });
-}
-
-// La plante en difficulté prend la couleur de son état : ambre si elle a soif, bleu si elle a trop d'eau
-function colorerPlante(objet, etat) {
-    recolorer(objet, (couleur) => {
-        if (etat === 'dry') couleur.lerp(SEC, 0.45);
-        if (etat === 'wet') couleur.lerp(HUMIDE, 0.3);
-        if (etat === 'unknown') griser(couleur, 0.85);
-    });
-}
-
-function griser(couleur, force) {
-    const gris = couleur.r * 0.3 + couleur.g * 0.59 + couleur.b * 0.11;
-    couleur.lerp(new THREE.Color(gris, gris, gris), force);
 }
 
 // ---------- Le zoom : la caméra glisse vers la plante ----------

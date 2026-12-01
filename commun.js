@@ -189,3 +189,70 @@ function poserSurSaBase(objet) {
 // reçoit une copie, posée à l'un de ces emplacements libres [x, z]. Positions provisoires, à confirmer avec Lilian.
 const EMPLACEMENTS_COPIES = [[-0.62, 0.62], [0.74, -0.6], [0.8, 0.62]];
 const ECHELLE_COPIE = 0.8;
+
+// Les données sur l'île : une plante sèche penche, une plante trop humide perd des gouttes,
+// chacune prend la teinte de son état, et la nappe d'eau monte avec l'humidité du sol.
+// Même règle ici qu'au-dessus : aucun "new THREE…", on clone des objets du bon three.js.
+const INCLINAISON_SECHE = 0.3; // en radians, environ 17° : la plante assoiffée penche
+const DUREE_CHUTE_GOUTTE = 1400; // en ms
+
+// La nappe d'eau monte dans le cône de l'île avec l'humidité. Paliers fournis par Lilian avec le modèle :
+// Y = hauteur de la nappe, E = échelle horizontale à cette hauteur, pour que l'eau épouse le cône.
+const NAPPE_Y = [-0.95, -0.9, -0.85, -0.8, -0.75, -0.7, -0.65, -0.6, -0.55, -0.5, -0.45, -0.4, -0.35, -0.3];
+const NAPPE_ECHELLE = [0.801, 0.859, 0.91, 0.932, 0.97, 0.984, 1.004, 1.063, 1.129, 1.202, 1.271, 1.291, 1.303, 1.303];
+
+// Recolore les sommets à partir de leurs couleurs d'origine (objet.userData.couleursOrigine).
+// couleur : une THREE.Color de travail, créée par l'appelant avec son three.js.
+function recolorer(objet, couleur, transformer) {
+    const couleurs = objet.geometry.getAttribute('color');
+    const origine = objet.userData.couleursOrigine;
+    for (let i = 0; i < couleurs.count; i++) {
+        couleur.setRGB(origine[i * 3], origine[i * 3 + 1], origine[i * 3 + 2]);
+        transformer(couleur, i);
+        couleurs.setXYZ(i, couleur.r, couleur.g, couleur.b);
+    }
+    couleurs.needsUpdate = true;
+}
+
+// La plante en difficulté prend la couleur de son état : ambre si elle a soif, bleu si elle a trop d'eau.
+// palette : { sec, humide }, des THREE.Color lues dans style.css (--dry, --wet) par la page qui appelle
+function colorerPlante(objet, etat, palette) {
+    recolorer(objet, palette.sec.clone(), (couleur) => {
+        if (etat === 'dry') couleur.lerp(palette.sec, 0.45);
+        if (etat === 'wet') couleur.lerp(palette.humide, 0.3);
+        if (etat === 'unknown') griser(couleur, 0.85);
+    });
+}
+
+function griser(couleur, force) {
+    const gris = couleur.r * 0.3 + couleur.g * 0.59 + couleur.b * 0.11;
+    couleur.lerp(couleur.clone().setRGB(gris, gris, gris), force);
+}
+
+// Les gouttes d'une plante trop humide tombent en boucle, chacune décalée dans le temps
+function faireTomberGouttes(objet, maintenant) {
+    const hauteur = objet.userData.hauteur;
+    objet.userData.gouttes.children.forEach((goutte, i) => {
+        const avancement = (maintenant / DUREE_CHUTE_GOUTTE + i / 3) % 1;
+        goutte.position.y = hauteur * (1.25 - avancement);
+    });
+}
+
+// La nappe (fonction de Lilian, adaptée). Deux changements par rapport à sa version :
+// - on divise par HUMIDITE_MAX (30 %) et pas par 100 : le sol tourne autour de 15 %,
+//   avec /100 la nappe resterait toujours au fond ;
+// - sonde muette (null) : on cache la nappe au lieu de la poser à 0 %, qui ferait croire à un sol sec.
+function reglerNappe(nappe, humidite) {
+    if (!nappe) return;
+    nappe.visible = humidite !== null;
+    if (humidite === null) return;
+
+    const remplissage = Math.min(1, Math.max(0, humidite / HUMIDITE_MAX));
+    // Entre deux paliers du tableau, on interpole l'échelle en ligne droite
+    const position = remplissage * (NAPPE_Y.length - 1);
+    const i = Math.min(Math.floor(position), NAPPE_Y.length - 2);
+    const t = position - i;
+    const echelle = NAPPE_ECHELLE[i] + (NAPPE_ECHELLE[i + 1] - NAPPE_ECHELLE[i]) * t;
+    nappe.position.y = NAPPE_Y[0] + (NAPPE_Y[NAPPE_Y.length - 1] - NAPPE_Y[0]) * remplissage;
+    nappe.scale.set(echelle, 1, echelle);
+}

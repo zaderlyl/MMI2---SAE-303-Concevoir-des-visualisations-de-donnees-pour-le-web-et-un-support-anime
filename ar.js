@@ -119,6 +119,10 @@ function creerCarte(plant, numero) {
 
 let ileChargee = false; // le GLB pèse lourd en 4G : tant qu'il n'est pas là, on le dit
 let sol = null; // l'objet "ile" du modèle : le sol où l'on pose la copie du deuxième Ciste
+let nappe = null; // l'objet "nappe" du modèle : l'eau qui monte avec l'humidité (reglerNappe, commun.js)
+// Les teintes des états, lues dans style.css comme sur le dashboard (colorerPlante, commun.js)
+const couleurCss = (nom) => new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue(nom).trim());
+const PALETTE = { sec: couleurCss('--dry'), humide: couleurCss('--wet') };
 const originaux = new Map(); // nom de l'objet ("ciste"…) -> la plante du modèle
 const copies = new Map(); // "ciste#1" -> la copie créée pour le deuxième Ciste
 let objetsParCode = new Map(); // code du plant -> son objet 3D : l'arbre y accroche ses branches
@@ -142,18 +146,20 @@ function preparerIle(racine) {
         if (objet.isMesh) calculerNormalesPlates(objet);
     });
     sol = racine.getObjectByName('ile');
-    const nappe = racine.getObjectByName('nappe');
+    nappe = racine.getObjectByName('nappe') || null;
     const plantes = [];
     racine.traverse((objet) => {
         if (objet.isMesh && objet !== sol && objet !== nappe) plantes.push(objet);
     });
     for (const objet of plantes) {
-        poserSurSaBase(objet); // pivot au pied : la plante choisie grandit depuis le sol (ar-arbre.js)
+        poserSurSaBase(objet); // pivot au pied : elle penche et grandit depuis le sol
+        equiperPlante(objet);
         objet.visible = false; // affichée seulement si un plant de l'API lui correspond
         originaux.set(objet.name, objet);
     }
 
     ileChargee = true;
+    lancerAnimation();
     if (visible) {
         statut.textContent = MESSAGE_TOUCHER;
         if (plantsVisibles) placerPlantes(plantsVisibles);
@@ -161,9 +167,67 @@ function preparerIle(racine) {
     }
 }
 
-// Chaque plant prend l'objet de son espèce (même règle que le dashboard, classeEspece dans commun.js)
+// Ce que le dashboard prépare aussi (scene3d.js) : les couleurs de Lilian à garder, et trois gouttes
+function equiperPlante(objet) {
+    // Le GLB allégé range ses couleurs en entiers (0 à 255…) : getX/getY/getZ les ramènent entre 0 et 1,
+    // l'échelle qu'attend recolorer. Copier .array tel quel donnerait des plantes blanches.
+    const couleurs = objet.geometry.getAttribute('color');
+    const origine = new Float32Array(couleurs.count * 3);
+    for (let i = 0; i < couleurs.count; i++) {
+        origine[i * 3] = couleurs.getX(i);
+        origine[i * 3 + 1] = couleurs.getY(i);
+        origine[i * 3 + 2] = couleurs.getZ(i);
+    }
+    objet.userData.couleursOrigine = origine;
+    const boite = objet.geometry.boundingBox; // calculée par poserSurSaBase, pivot au pied
+    const largeur = boite.max.x - boite.min.x;
+    const gouttes = new THREE.Group();
+    const forme = new THREE.OctahedronGeometry(0.025);
+    const matiere = new THREE.MeshBasicMaterial({ color: PALETTE.humide }); // un aplat de la couleur « trop humide »
+    for (const decalage of [-0.6, 0, 0.6]) {
+        const goutte = new THREE.Mesh(forme, matiere);
+        goutte.position.x = decalage * largeur / 2;
+        goutte.scale.y = 1.5; // une goutte étirée vers le bas plutôt qu'un diamant
+        gouttes.add(goutte);
+    }
+    gouttes.visible = false;
+    gouttes.name = 'gouttes';
+    objet.add(gouttes);
+    objet.userData.gouttes = gouttes;
+    objet.userData.hauteur = boite.max.y;
+    objet.userData.inclinaisonVoulue = 0;
+}
+
+// À chaque image : la plante sèche penche doucement, les gouttes tombent (même rythme que le dashboard).
+// La boucle s'arrête quand aucun tracker n'est vu (rien à animer, la batterie compte) et repart au suivant.
+let animationEnCours = false;
+
+function lancerAnimation() {
+    if (animationEnCours || !ileChargee) return;
+    animationEnCours = true;
+    requestAnimationFrame(animerPlantes);
+}
+
+function animerPlantes(maintenant) {
+    if (!visible) {
+        animationEnCours = false;
+        return;
+    }
+    const mouvement = dureeAnimation() > 0; // 0 si le téléphone demande de réduire les animations
+    for (const objet of objetsParCode.values()) {
+        objet.rotation.z += (objet.userData.inclinaisonVoulue - objet.rotation.z) * (mouvement ? 0.05 : 1);
+        if (objet.userData.gouttes.visible) faireTomberGouttes(objet, mouvement ? maintenant : 0);
+    }
+    requestAnimationFrame(animerPlantes);
+}
+
+// Chaque plant prend l'objet de son espèce (même règle que le dashboard, classeEspece dans commun.js),
+// avec la teinte, l'inclinaison et les gouttes de son état. La nappe suit l'humidité de la sonde.
 function placerPlantes(plants) {
     if (!ileChargee || visible.tracker.slug !== MON_TRACKER) return; // l'île n'est que sur notre tracker
+    // Tous nos plants partagent la même sonde : le premier suffit pour l'humidité du sol (comme le dashboard)
+    const humidite = plants[0] ? trouverMesure(plants[0], 'soil_moisture') : null;
+    reglerNappe(nappe, humidite ? humidite.v : null);
     for (const objet of [...originaux.values(), ...copies.values()]) objet.visible = false;
     objetsParCode = new Map();
     const exemplairesPris = new Map(); // nom de l'objet -> nombre de plants qui l'utilisent déjà
@@ -174,7 +238,11 @@ function placerPlantes(plants) {
         exemplairesPris.set(nom, rang + 1);
         // Le 1er plant prend "ciste", le 2e "ciste-2" si Lilian l'a modélisé, sinon une copie
         const objet = rang === 0 ? originaux.get(nom) : originaux.get(nom + '-' + (rang + 1)) || copieDe(nom, rang);
+        const etat = etatDuPlant(plant);
         objet.visible = true;
+        colorerPlante(objet, etat, PALETTE);
+        objet.userData.inclinaisonVoulue = etat === 'dry' ? INCLINAISON_SECHE : 0;
+        objet.userData.gouttes.visible = etat === 'wet';
         objetsParCode.set(plant.code, objet);
     }
 }
@@ -183,7 +251,15 @@ function copieDe(nom, rang) {
     const cle = nom + '#' + rang;
     if (copies.has(cle)) return copies.get(cle);
     const original = originaux.get(nom);
-    const copie = original.clone(); // même géométrie et même matière : en AR, on ne recolore pas les plantes
+    const copie = original.clone(); // les gouttes sont copiées aussi
+    copie.geometry = original.geometry.clone(); // sa propre géométrie, pour avoir ses propres couleurs
+    // clone() recopie userData par JSON : on le refait, avec les gouttes de la copie et sans l'état de l'original
+    copie.userData = {
+        couleursOrigine: original.userData.couleursOrigine,
+        hauteur: original.userData.hauteur,
+        gouttes: copie.getObjectByName('gouttes'),
+        inclinaisonVoulue: 0,
+    };
     const [x, z] = EMPLACEMENTS_COPIES[copies.size % EMPLACEMENTS_COPIES.length];
     copie.position.set(x, hauteurDuSol(x, z), z);
     copie.scale.setScalar(ECHELLE_COPIE);
@@ -208,7 +284,8 @@ function hauteurDuSol(x, z) {
 
 // ---------- Les mesures du tracker visé : l'arbre, puis la carte d'une plante ----------
 
-const MESSAGE_VISER = 'Visez un tracker du jardin';
+const MESSAGE_VISER = 'Cadrez un tracker du jardin';
+const viseur = document.querySelector('#viseur');
 const MESSAGE_TOUCHER = 'Touchez l\'écran pour voir les mesures';
 
 let visible = null; // le tracker affiché en ce moment, ou null
@@ -281,12 +358,27 @@ function marquerNoeudChoisi() {
     }
 }
 
+// Une vibration courte quand notre île apparaît : dehors, on sait que c'est détecté sans regarder.
+// Au plus une toutes les 3 s : un cadrage qui tremble perd et retrouve le tracker, il ne doit pas bourdonner.
+// navigator.vibrate n'existe pas sur iPhone, et Chrome l'ignore tant qu'on n'a pas touché la page.
+const ECART_VIBRATIONS = 3000; // en ms
+let derniereVibration = 0;
+
+function vibrer() {
+    if (!navigator.vibrate || Date.now() - derniereVibration < ECART_VIBRATIONS) return;
+    derniereVibration = Date.now();
+    navigator.vibrate(40);
+}
+
 function trackerTrouve(cible) {
     if (visible !== cible) {
         plantsVisibles = null;
         lectureEchouee = false;
     }
+    if (!visible && cible.tracker.slug === MON_TRACKER) vibrer();
     visible = cible;
+    lancerAnimation();
+    viseur.hidden = true;
     const ileAttendue = cible.tracker.slug === MON_TRACKER && !ileChargee;
     statut.textContent = ileAttendue ? 'Chargement de l\'île…' : MESSAGE_TOUCHER;
     statut.hidden = false;
@@ -300,6 +392,7 @@ function trackerPerdu(cible) {
     fermerCarte();
     statut.textContent = MESSAGE_VISER;
     statut.hidden = false;
+    viseur.hidden = false;
 }
 
 // Un toucher fait avancer d'un pas : déplier l'arbre, ouvrir la carte d'une plante, puis tout refermer.
@@ -309,20 +402,52 @@ document.addEventListener('click', (evenement) => {
     if (evenement.target.closest('.retour, #panneau')) return; // le lien de retour et la carte gardent leur rôle
 
     const noeud = evenement.target.closest('.noeud-plante');
+    const touchee = noeud ? null : planteSous(evenement);
     if (noeud) {
         if (noeud.dataset.code === planteOuverte) fermerCarte();
         else ouvrirCarte(noeud.dataset.code);
+    } else if (touchee) {
+        // Une plante touchée sur l'île : l'arbre se déplie s'il ne l'est pas, et sa carte s'ouvre d'un coup
+        if (!arbreDeplie()) ouvrirArbre();
+        if (touchee === planteOuverte) fermerCarte();
+        else ouvrirCarte(touchee);
     } else if (planteOuverte) {
         fermerCarte();
     } else if (arbreDeplie()) {
         replierArbre();
         statut.hidden = false;
     } else {
-        remplirArbreDe();
-        deplierArbre(points.get(visible.tracker.slug));
-        statut.hidden = true;
+        ouvrirArbre();
     }
 });
+
+// Déplie l'arbre du tracker visé ; l'indication du bas se cache, l'arbre prend la place
+function ouvrirArbre() {
+    remplirArbreDe();
+    deplierArbre(points.get(visible.tracker.slug));
+    statut.hidden = true;
+}
+
+// Le code de la plante dont le milieu, à l'écran, est le plus près du doigt (à moins de RAYON_TOUCHER), ou null.
+// Plutôt qu'un rayon 3D sur le modèle : les plantes sont petites en AR, une tolérance en pixels pardonne au doigt.
+const RAYON_TOUCHER = 40; // en pixels
+const milieu3D = new THREE.Vector3();
+
+function planteSous(evenement) {
+    const cadre = scene.canvas.getBoundingClientRect();
+    let meilleure = null;
+    let meilleureDistance = RAYON_TOUCHER;
+    for (const [code, objet] of objetsParCode) {
+        milieu3D.set(0, objet.userData.hauteur / 2, 0); // pivot au pied : le milieu est à mi-hauteur
+        const point = versEcran(objet.localToWorld(milieu3D), cadre); // ar-arbre.js
+        const distance = Math.hypot(point.x - evenement.clientX, point.y - evenement.clientY);
+        if (distance < meilleureDistance) {
+            meilleure = code;
+            meilleureDistance = distance;
+        }
+    }
+    return meilleure;
+}
 
 // Chaque minute, on met à jour le panneau du tracker visé (rien si on ne vise rien)
 setInterval(() => {
@@ -333,10 +458,12 @@ setInterval(() => {
 
 scene.addEventListener('arReady', () => {
     statut.textContent = MESSAGE_VISER;
+    viseur.hidden = false;
 });
 
 scene.addEventListener('arError', () => {
     panneau.hidden = true;
+    viseur.hidden = true;
     statut.hidden = false;
     statut.textContent = 'Caméra inaccessible : autorisez-la pour ce site (la page doit être en HTTPS).';
 });

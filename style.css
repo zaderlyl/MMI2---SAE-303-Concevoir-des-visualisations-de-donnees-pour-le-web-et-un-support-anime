@@ -521,6 +521,33 @@ body {
 #statut { bottom: 24px; left: 50%; transform: translateX(-50%); margin: 0; white-space: nowrap; }
 #statut[hidden] { display: none; }
 
+/* Le cadre de visée : quatre coins au centre de l'écran tant qu'aucun tracker n'est vu.
+   Les pseudo-éléments du cadre dessinent deux coins, ceux de son <span> les deux autres.
+   Il ne reçoit aucun toucher. */
+#viseur {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    width: min(60vw, 60vh);
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    --coin: 28px;
+    --trait: 3px solid rgba(255, 255, 255, 0.85);
+}
+#viseur[hidden] { display: none; }
+#viseur span { position: absolute; inset: 0; }
+#viseur::before, #viseur::after, #viseur span::before, #viseur span::after {
+    content: '';
+    position: absolute;
+    width: var(--coin);
+    height: var(--coin);
+}
+#viseur::before { top: 0; left: 0; border-top: var(--trait); border-left: var(--trait); }
+#viseur::after { bottom: 0; right: 0; border-bottom: var(--trait); border-right: var(--trait); }
+#viseur span::before { top: 0; right: 0; border-top: var(--trait); border-right: var(--trait); }
+#viseur span::after { bottom: 0; left: 0; border-bottom: var(--trait); border-left: var(--trait); }
+
 /* L'arbre des mesures (ar-arbre.js) : des bulles reliées à l'île par des traits fins.
    Le calque laisse passer les touchers ; seules les bulles les reçoivent. */
 #arbre { position: fixed; inset: 0; pointer-events: none; }

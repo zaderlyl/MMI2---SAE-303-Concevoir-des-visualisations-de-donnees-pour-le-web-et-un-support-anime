@@ -9,6 +9,7 @@ const elements = {
     zoneCommune: document.querySelector('#zone-commune'),
     temperature: document.querySelector('#temperature'),
     heure: document.querySelector('#heure'),
+    ageMesure: document.querySelector('#age-mesure'),
     alerte: document.querySelector('#alerte'),
     nombrePlants: document.querySelector('#nombre-plants'),
     fiches: document.querySelector('#fiches'),
@@ -107,13 +108,24 @@ function afficherFraicheur(mesure) {
     reglerHorloge(mesure && mesure.t ? mesure.t : null);
     if (!mesure || !mesure.t) {
         elements.heure.textContent = '—';
+        elements.ageMesure.textContent = 'dernière mesure';
         definirAlerte('La sonde n\'a encore rien envoyé.');
         return;
     }
     elements.heure.textContent = formaterHeure(mesure.t);
+    elements.ageMesure.textContent = 'dernière mesure, ' + formaterAge(mesure.t);
     definirAlerte(estAncienne(mesure.t)
         ? 'La sonde n\'a rien envoyé depuis ' + formaterHeure(mesure.t) + '. Les valeurs peuvent avoir changé.'
         : null);
+}
+
+// "à l'instant", "il y a 4 min", "il y a 1 h 05" : recalculé à chaque rafraîchissement, donc chaque minute
+function formaterAge(dateIso) {
+    const minutes = Math.floor((Date.now() - new Date(dateIso).getTime()) / 60000);
+    if (Number.isNaN(minutes)) return 'heure inconnue'; // date illisible renvoyée par l'API
+    if (minutes < 1) return 'à l\'instant';
+    if (minutes < 60) return 'il y a ' + minutes + ' min';
+    return 'il y a ' + Math.floor(minutes / 60) + ' h ' + String(minutes % 60).padStart(2, '0');
 }
 
 // L'API ne répond pas : on le dit, et on garde les dernières valeurs si on en a
