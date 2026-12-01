@@ -23,35 +23,35 @@ function arbreDeplie() {
     return accroche !== null;
 }
 
-// Remplit l'arbre : une bulle racine (titre et phrase-bilan) au-dessus, une bulle par plante sur les côtés
-function remplirArbre(titre, texte, etatMassif, plants) {
+// Remplit l'arbre : une bulle par plante (nom et pastille d'état), la moitié de chaque côté de l'île.
+// message : un texte à afficher seul au-dessus de l'île quand il n'y a pas encore de plantes à montrer.
+function remplirArbre(plants, message) {
     noeuds.replaceChildren();
     branches.replaceChildren();
     elements = [];
 
-    const racine = creerNoeud('noeud-racine', etatMassif);
-    racine.bulle.append(creerTexte('span', 'etiquette', titre), creerTexte('span', 'verdict', texte));
-    ajouterElement(racine, 0, -1, 0);
+    if (message) {
+        const info = creerNoeud('noeud-message', 'unknown');
+        info.bulle.append(creerTexte('span', 'nom', message));
+        ajouterElement(info, 0, -1, 0);
+        return;
+    }
 
-    // La moitié des plantes à gauche de l'île, l'autre à droite, en colonnes centrées un peu sous le point
+    // Deux colonnes centrées sur le point : le détail (humidité, zone idéale…) est dans la carte au toucher
     const aGauche = Math.ceil(plants.length / 2);
     plants.forEach((plant, i) => {
         const gauche = i < aGauche;
         const rangColonne = gauche ? i : i - aGauche;
         const tailleColonne = gauche ? aGauche : plants.length - aGauche;
-        const dy = 0.15 + (rangColonne - (tailleColonne - 1) / 2) * 0.55;
-        ajouterElement(creerNoeudPlante(plant), gauche ? -1 : 1, dy, i + 1);
+        const dy = (rangColonne - (tailleColonne - 1) / 2) * 0.55;
+        ajouterElement(creerNoeudPlante(plant), gauche ? -1 : 1, dy, i);
     });
 }
 
 function creerNoeudPlante(plant) {
     const noeud = creerNoeud('noeud-plante', etatDuPlant(plant));
     noeud.element.dataset.code = plant.code;
-    noeud.bulle.append(
-        creerTexte('span', 'pastille', ''),
-        creerTexte('span', 'nom', plant.name),
-        creerTexte('span', 'valeur', formaterValeur(trouverMesure(plant, 'soil_moisture'), 0)),
-    );
+    noeud.bulle.append(creerTexte('span', 'pastille', ''), creerTexte('span', 'nom', plant.name));
     return noeud;
 }
 

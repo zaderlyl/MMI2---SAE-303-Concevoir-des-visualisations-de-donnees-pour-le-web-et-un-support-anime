@@ -157,12 +157,6 @@ async function lirePlantsDuTracker(cible) {
     return plants;
 }
 
-function titreDe(cible) {
-    return cible.tracker.slug === MON_TRACKER
-        ? 'Notre massif'
-        : cible.tracker.name + ' (' + cible.tracker.group + ')';
-}
-
 async function afficherPlants(cible) {
     try {
         const plants = await lirePlantsDuTracker(cible);
@@ -176,17 +170,17 @@ async function afficherPlants(cible) {
         lectureEchouee = true;
     }
     // L'arbre et la carte déjà ouverts prennent les nouvelles valeurs
-    if (arbreDeplie()) remplirArbreDe(cible);
+    if (arbreDeplie()) remplirArbreDe();
     if (planteOuverte) ouvrirCarte(planteOuverte);
 }
 
-// Le contenu de l'arbre : la phrase-bilan du massif dans la racine, puis une bulle par plante
-function remplirArbreDe(cible) {
-    let texte = composerVerdict(plantsVisibles || []);
-    if (lectureEchouee) texte = 'Mesures indisponibles pour le moment';
-    else if (!plantsVisibles) texte = 'Lecture des mesures…';
-    const etat = plantsVisibles ? etatDuMassif(plantsVisibles) : 'unknown';
-    remplirArbre(titreDe(cible), texte, etat, lectureEchouee ? [] : plantsVisibles || []);
+// Le contenu de l'arbre : une bulle par plante, ou un message tant qu'il n'y a rien à montrer
+function remplirArbreDe() {
+    let message = null;
+    if (lectureEchouee) message = 'Mesures indisponibles pour le moment';
+    else if (!plantsVisibles) message = 'Lecture des mesures…';
+    else if (plantsVisibles.length === 0) message = 'Aucun plant rattaché à ce tracker';
+    remplirArbre(plantsVisibles || [], message);
     marquerNoeudChoisi();
 }
 
@@ -249,7 +243,7 @@ document.addEventListener('click', (evenement) => {
         replierArbre();
         statut.hidden = false;
     } else {
-        remplirArbreDe(visible);
+        remplirArbreDe();
         deplierArbre(points.get(visible.tracker.slug));
         statut.hidden = true;
     }

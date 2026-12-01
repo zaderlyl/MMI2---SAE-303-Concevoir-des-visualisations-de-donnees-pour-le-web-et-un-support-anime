@@ -14,7 +14,6 @@ const elements = {
     fiches: document.querySelector('#fiches'),
     modeleFiche: document.querySelector('#modele-fiche'),
     enCeMoment: document.querySelector('#en-ce-moment'),
-    humiditeEntete: document.querySelector('#humidite-entete'),
     graduations: document.querySelector('.graduations'),
     aiguilleHeures: document.querySelector('#aiguille-heures'),
     aiguilleMinutes: document.querySelector('#aiguille-minutes'),
@@ -78,7 +77,6 @@ function afficherMassif(plants) {
     const temperature = reference ? trouverMesure(reference, 'soil_temperature') : null;
 
     elements.humidite.textContent = formaterValeur(humidite, 0);
-    elements.humiditeEntete.textContent = formaterValeur(humidite, 0);
     elements.temperature.textContent = formaterValeur(temperature, 1);
 
     const zone = calculerZoneCommune(plants);
@@ -128,7 +126,6 @@ function afficherPanne() {
     document.body.dataset.etat = 'unknown';
     elements.zone.textContent = 'Hors ligne';
     elements.verdict.textContent = 'Données indisponibles';
-    elements.humiditeEntete.textContent = '—';
     reglerHorloge(null); // pas d'heure à montrer : les aiguilles disparaissent
     definirAlerte('Impossible de joindre l\'API du jardin. Nouvel essai dans une minute.');
     dessinerVueIle([], { humidite: null, temperature: null, etat: 'unknown' });

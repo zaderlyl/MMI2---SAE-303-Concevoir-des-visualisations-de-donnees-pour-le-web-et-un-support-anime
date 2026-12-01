@@ -77,19 +77,6 @@ body {
 .entete h1 { margin: 0; font-size: 1.6rem; font-weight: 700; }
 .surtitre { margin-left: 10px; font-family: var(--mono); font-size: 0.72rem; font-weight: 400; color: var(--texte-doux); }
 
-/* Le rappel d'humidité de l'en-tête : seulement sur téléphone (sur ordinateur, la tuile Humidité le montre déjà) */
-.humidite-entete { display: none; margin: 0 0 0 auto; font-size: 1.15rem; font-weight: 700; color: var(--accent); }
-.humidite-entete::before {
-    content: '';
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    margin-right: 7px;
-    border-radius: 50%;
-    vertical-align: 2px;
-    background: currentColor;
-}
-
 .bouton-ar {
     flex: none;
     padding: 7px 14px;
@@ -492,7 +479,6 @@ body {
     .entete { padding: 0 14px; }
     .entete h1 { font-size: 1.4rem; }
     .surtitre { display: none; }
-    .humidite-entete { display: block; }
 
     .tableau { display: block; padding: 0; }
     .colonne, .section-fiches { display: none; }
@@ -578,10 +564,8 @@ body {
 .noeud.choisi .bulle { border-color: var(--couleur-etat); }
 .bulle .pastille { width: 10px; height: 10px; border-radius: 50%; background: var(--couleur-etat); }
 .bulle .nom { font-family: var(--serif); font-size: 1rem; }
-.bulle .valeur { font-family: var(--mono); font-size: 1.1rem; color: var(--couleur-etat); }
-/* La racine : le massif entier, sa phrase-bilan dans la couleur de son état */
-.noeud-racine .bulle { flex-direction: column; gap: 2px; max-width: 240px; border-radius: 14px; border-color: var(--couleur-etat); cursor: default; }
-.noeud-racine .verdict { font-family: var(--serif); font-size: 1.1rem; text-align: center; }
+/* Le message seul (lecture en cours, mesures indisponibles) : il informe, il ne se touche pas */
+.noeud-message .bulle { cursor: default; }
 
 /* La carte d'une plante touchée dans l'arbre, en bas de l'écran.
    Fond presque opaque : en plein soleil, un fond transparent laisse la vidéo brouiller le texte. */
