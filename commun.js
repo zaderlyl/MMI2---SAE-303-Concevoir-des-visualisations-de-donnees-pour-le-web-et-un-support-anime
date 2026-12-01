@@ -238,6 +238,28 @@ function faireTomberGouttes(objet, maintenant) {
     });
 }
 
+// Les décors d'état ajoutés par Lilian au modèle : ni le sol, ni des plantes.
+// Seul le givre est branché pour l'instant ; fissures et gouttes restent cachés.
+const DECORS_ETAT = ['fissures', 'gouttes', 'givre'];
+const SEUIL_GIVRE = 5; // °C du sol : en dessous, l'île se couvre de givre
+
+// À appeler avant equiperPlante : elle ajoute aux plantes un enfant "gouttes",
+// que getObjectByName pourrait trouver avant celui du modèle.
+function retirerDecors(racine) {
+    const decors = {};
+    for (const nom of DECORS_ETAT) {
+        const objet = racine.getObjectByName(nom);
+        if (!objet) continue; // un ancien modèle sans décors marche toujours
+        objet.visible = false;
+        decors[nom] = objet;
+    }
+    return decors;
+}
+
+function reglerGivre(givre, temperature) {
+    if (givre) givre.visible = temperature !== null && temperature < SEUIL_GIVRE;
+}
+
 // La nappe (fonction de Lilian, adaptée). Deux changements par rapport à sa version :
 // - on divise par HUMIDITE_MAX (30 %) et pas par 100 : le sol tourne autour de 15 %,
 //   avec /100 la nappe resterait toujours au fond ;

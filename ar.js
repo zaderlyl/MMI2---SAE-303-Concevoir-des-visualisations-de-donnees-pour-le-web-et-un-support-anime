@@ -120,6 +120,7 @@ function creerCarte(plant, numero) {
 let ileChargee = false; // le GLB pèse lourd en 4G : tant qu'il n'est pas là, on le dit
 let sol = null; // l'objet "ile" du modèle : le sol où l'on pose la copie du deuxième Ciste
 let nappe = null; // l'objet "nappe" du modèle : l'eau qui monte avec l'humidité (reglerNappe, commun.js)
+let givre = null; // l'objet "givre" du modèle, affiché quand le sol est froid (reglerGivre, commun.js)
 // Les teintes des états, lues dans style.css comme sur le dashboard (colorerPlante, commun.js)
 const couleurCss = (nom) => new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue(nom).trim());
 const PALETTE = { sec: couleurCss('--dry'), humide: couleurCss('--wet') };
@@ -147,9 +148,10 @@ function preparerIle(racine) {
     });
     sol = racine.getObjectByName('ile');
     nappe = racine.getObjectByName('nappe') || null;
+    givre = retirerDecors(racine).givre || null;
     const plantes = [];
     racine.traverse((objet) => {
-        if (objet.isMesh && objet !== sol && objet !== nappe) plantes.push(objet);
+        if (objet.isMesh && objet !== sol && objet !== nappe && !DECORS_ETAT.includes(objet.name)) plantes.push(objet);
     });
     for (const objet of plantes) {
         poserSurSaBase(objet); // pivot au pied : elle penche et grandit depuis le sol
@@ -228,6 +230,8 @@ function placerPlantes(plants) {
     // Tous nos plants partagent la même sonde : le premier suffit pour l'humidité du sol (comme le dashboard)
     const humidite = plants[0] ? trouverMesure(plants[0], 'soil_moisture') : null;
     reglerNappe(nappe, humidite ? humidite.v : null);
+    const temperature = plants[0] ? trouverMesure(plants[0], 'soil_temperature') : null;
+    reglerGivre(givre, temperature ? temperature.v : null);
     for (const objet of [...originaux.values(), ...copies.values()]) objet.visible = false;
     objetsParCode = new Map();
     const exemplairesPris = new Map(); // nom de l'objet -> nombre de plants qui l'utilisent déjà

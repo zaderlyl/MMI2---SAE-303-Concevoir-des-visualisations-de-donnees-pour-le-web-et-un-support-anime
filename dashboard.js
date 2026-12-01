@@ -262,13 +262,29 @@ function creerFiche(plant, index) {
     return fiche;
 }
 
-// La silhouette de l'espèce, tirée de ile.js : la même pour la vignette et pour l'île SVG
+// Les pictos low-poly de Lilian, un par espèce (assets/low-poly/picto-*.svg)
+const PICTOS = ['aloes', 'ciste', 'echeveria', 'euphorbe', 'joubarbe'];
+
+// La vignette de la fiche : le picto de l'espèce, ou à défaut la silhouette de ile.js.
+// Tout est mis dans un <g> : style.css le grise ou le jaunit selon l'état, picto comme silhouette.
 function dessinerVignette(svg, plant) {
-    const silhouette = choisirSilhouette(plant);
     const groupe = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-    groupe.setAttribute('class', 'plant-' + silhouette.classe);
-    groupe.setAttribute('transform', 'scale(1.5)');
-    groupe.append(...silhouette.dessiner());
+    const classe = classeEspece(plant);
+    if (PICTOS.includes(classe)) {
+        const picto = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+        picto.setAttribute('href', 'assets/low-poly/picto-' + classe + '.svg');
+        // Le picto est carré (64 × 64) : on le cale en bas du cadre de la vignette (viewBox -60 -110 120 130)
+        picto.setAttribute('x', -60);
+        picto.setAttribute('y', -100);
+        picto.setAttribute('width', 120);
+        picto.setAttribute('height', 120);
+        groupe.append(picto);
+    } else {
+        const silhouette = choisirSilhouette(plant);
+        groupe.setAttribute('class', 'plant-' + silhouette.classe);
+        groupe.setAttribute('transform', 'scale(1.5)');
+        groupe.append(...silhouette.dessiner());
+    }
     svg.replaceChildren(groupe);
 }
 

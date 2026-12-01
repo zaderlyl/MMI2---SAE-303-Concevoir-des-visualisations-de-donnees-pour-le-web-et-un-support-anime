@@ -54,6 +54,7 @@ let controles = null; // la rotation de l'île au doigt ou à la souris
 let departPointeur = null; // où le dernier appui a commencé, pour distinguer toucher et rotation
 let ile = null; // l'objet "ile" du modèle
 let nappe = null; // l'objet "nappe" du modèle, ou null si le modèle n'en a pas
+let givre = null; // l'objet "givre" du modèle, affiché sous SEUIL_GIVRE (commun.js)
 let herbe = []; // pour chaque sommet de l'île : est-ce de l'herbe ?
 let sphereMassif = null;
 const originaux = new Map(); // nom de l'objet ("ciste"…) → l'objet du modèle
@@ -116,9 +117,10 @@ function preparerModele(racine) {
     // Tous les autres objets du modèle sont des plantes. On les liste d'abord :
     // equiperPlante leur ajoute des enfants, que traverse() visiterait sinon.
     nappe = racine.getObjectByName('nappe') || null; // garde sa propre matière, "eau"
+    givre = retirerDecors(racine).givre || null; // garde sa matière du GLB : blanche, translucide
     const plantes = [];
     racine.traverse((objet) => {
-        if (objet.isMesh && objet !== ile && objet !== nappe) plantes.push(objet);
+        if (objet.isMesh && objet !== ile && objet !== nappe && !DECORS_ETAT.includes(objet.name)) plantes.push(objet);
     });
     plantes.forEach((objet) => {
         garderCouleursOrigine(objet);
@@ -376,6 +378,7 @@ function dessiner(plants, mesures) {
     canvas.dataset.etat = mesures.etat;
     colorerIle(mesures);
     reglerNappe(nappe, mesures.humidite);
+    reglerGivre(givre, mesures.temperature);
 
     for (const objet of [...originaux.values(), ...copies.values()]) objet.visible = false;
     objetsParCode = new Map();
@@ -454,7 +457,7 @@ function hauteurDuSol(x, z, parent) {
 // L'herbe prend la couleur de l'état du massif (variables --herbe-2 de style.css), le givre la blanchit sous 5 °C
 function colorerIle(mesures) {
     const couleurHerbe = new THREE.Color(getComputedStyle(canvas).getPropertyValue('--herbe-2').trim());
-    const froid = mesures.temperature !== null && mesures.temperature < 5;
+    const froid = mesures.temperature !== null && mesures.temperature < SEUIL_GIVRE;
     recolorer(ile, new THREE.Color(), (couleur, i) => {
         if (mesures.etat === 'unknown') {
             griser(couleur, 0.8); // sans données, toute l'île passe au gris

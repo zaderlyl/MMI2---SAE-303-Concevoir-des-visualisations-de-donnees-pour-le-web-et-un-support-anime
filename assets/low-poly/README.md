@@ -10,7 +10,7 @@ Trois choses aident beaucoup :
 
 ## Version utilisée par le site
 
-`ile-web.glb` est une copie allégée de `7-ile-complete-water.glb` (689 Ko vers 410 Ko) : on lui a retiré les normales des sommets.
+`ile-web.glb` est une copie allégée de `7-ile-complete-water.glb` (745 Ko vers 443 Ko, avec les décors givre, fissures et gouttes) : on lui a retiré les normales des sommets.
 
 Pourquoi c'est possible : l'île est en facettes plates, et les normales d'une facette plate se recalculent à partir de ses trois sommets. `scene3d.js` le fait au chargement (`calculerNormalesPlates`), une seule fois. Le contour des plantes calcule ses propres normales.
 

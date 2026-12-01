@@ -116,6 +116,8 @@ body {
     font-weight: 700;
 }
 .colonne .tuile:nth-child(even) .tuile-titre { background: var(--terre); }
+/* Les pictos de Lilian devant le titre (alt vide : le titre dit déjà la même chose) */
+.picto-titre { width: 1.3em; height: 1.3em; margin-right: 6px; vertical-align: -0.3em; }
 
 /* ---------- L'horloge : l'heure de Paris de la dernière mesure ---------- */
 .horloge { text-align: center; }
