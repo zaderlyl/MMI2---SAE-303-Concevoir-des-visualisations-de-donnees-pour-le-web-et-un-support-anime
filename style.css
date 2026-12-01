@@ -623,7 +623,9 @@ body {
 .vp-details dd { margin: 2px 0 0; font-size: 1.1rem; font-weight: 700; }
 
 /* ========== Ordinateur : trois colonnes, sans défilement ========== */
-@media (min-width: 960px) {
+.voir-mesures { display: none; } /* le bouton des petits écrans */
+
+@media (min-width: 1100px) {
     .tableau { grid-template-columns: 260px minmax(0, 1fr) 300px; }
     .planche-ile { flex: 1; min-height: 0; }
     /* Sur un écran peu haut, la fin d'une colonne reste accessible */
@@ -638,48 +640,111 @@ body {
     .colonne > * { flex-shrink: 0; }
     .colonne-gauche .tuile { display: flex; flex: 1 0 auto; flex-direction: column; }
 }
+/* Petit écran d'ordinateur : le centre est étroit, les fiches passent sur deux rangées */
+@media (min-width: 1100px) and (max-width: 1279px) {
+    .fiches { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .fiche { flex-direction: row; justify-content: flex-start; gap: 6px; text-align: left; }
+    .fiche-vignette { width: 30px; height: 32px; }
+}
 
 /* Si l'écran est assez haut, la page tient exactement dans la fenêtre : rien ne défile.
    Sur un écran plus bas, on laisse défiler plutôt que d'écraser l'île. */
-@media (min-width: 960px) and (min-height: 620px) {
+@media (min-width: 1100px) and (min-height: 620px) {
     body.dashboard { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
     .tableau { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
 }
-@media (min-width: 960px) and (max-height: 619px) {
+@media (min-width: 1100px) and (max-height: 619px) {
     .planche-ile { min-height: 420px; }
 }
 
-/* ========== Téléphone : une seule colonne qui défile, le plus important d'abord ========== */
-@media (max-width: 959px) {
-    :root { --hauteur-entete: 54px; }
-    .entete { flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding: 8px 14px; }
-    .entete h1 { font-size: 1.4rem; }
+/* ========== Téléphone et tablette : l'île prend tout l'écran, les mesures sont en dessous ========== */
+@media (max-width: 1099px) {
+    :root { --haut-mobile: 134px; } /* la hauteur de l'en-tête posé sur l'île */
+
+    /* L'en-tête flotte sur le haut de l'île, sur un dégradé de la couleur de la planche */
+    .entete {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 3;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 4px 12px;
+        padding: 10px 14px 20px;
+        border: 0;
+        background: linear-gradient(var(--tuile-scene) 55%, transparent);
+    }
+    .entete h1 { font-size: 1.5rem; }
     .surtitre { display: none; }
     .statut { order: 3; flex-basis: 100%; margin: 0; text-align: left; }
-    .alerte { margin: 10px 12px 0; }
+    /* L'alerte se pose en bas du premier écran, au-dessus du bouton */
+    .alerte { position: absolute; right: 12px; bottom: 76px; left: 12px; z-index: 4; margin: 0; }
 
-    .tableau { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px; }
-    /* Les colonnes s'effacent : leurs tuiles se rangent directement dans la page, dans cet ordre */
-    .colonne { display: contents; }
-    .centre { order: 1; }
-    .tuile-jauge { order: 2; }
-    .duo { order: 3; gap: 12px; }
-    .tuile-vent { order: 4; }
-    .tuile-semaine { order: 5; }
-    .tuile-temperature { order: 6; }
+    .tableau { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 12px 24px; }
+    /* Les colonnes s'effacent : leurs tuiles se rangent directement dans la grille, dans cet ordre */
+    .colonne, .centre { display: contents; }
+    .planche-ile, .section-fiches, .tuile-jauge, .duo, .tuile-vent, .tuile-semaine, .tuile-temperature { grid-column: 1 / -1; }
+    .planche-ile { order: 1; }
+    .section-fiches { order: 2; }
+    .tuile-jauge { order: 3; }
+    .duo { order: 4; gap: 12px; }
+    .tuile-vent { order: 5; }
+    .tuile-semaine { order: 6; }
+    .tuile-temperature { order: 7; }
 
-    /* Une île assez petite pour que les mesures commencent dès le premier écran */
-    .planche-ile { height: clamp(400px, 52dvh, 480px); }
-    /* Plante ouverte : la planche grandit, sinon les cartes de la vue plante la cachent */
-    .planche-ile.en-focus { height: 600px; }
+    /* svh : la hauteur visible quand la barre d'adresse du téléphone est affichée */
+    .planche-ile {
+        height: 100vh;
+        height: 100svh;
+        min-height: 340px;
+        margin: 0 -12px; /* bord à bord */
+        border: 0;
+        border-radius: 0;
+    }
+    /* Plante ouverte sur un écran très bas : de la place pour les cartes de la vue plante */
+    .planche-ile.en-focus { min-height: 480px; }
+    .indice { top: var(--haut-mobile); white-space: nowrap; }
+    .vue-plante { padding-top: var(--haut-mobile); }
     /* Un glissement vertical fait défiler la page, un glissement horizontal fait tourner l'île.
        !important : OrbitControls écrit touch-action directement sur l'élément. */
     #ile3d { touch-action: pan-y !important; }
     .legende { display: none; }
+
+    .voir-mesures {
+        display: block;
+        position: absolute;
+        bottom: 18px;
+        left: 50%;
+        z-index: 2;
+        padding: 10px 18px;
+        border: 1px solid var(--bordure);
+        border-radius: 999px;
+        background: var(--foret);
+        color: var(--texte);
+        font-family: var(--serif);
+        font-size: 0.95rem;
+        white-space: nowrap;
+        cursor: pointer;
+        transform: translateX(-50%);
+    }
+    .en-focus .voir-mesures { display: none; }
+
     .fiches { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .fiche { flex-direction: column; gap: 2px; padding: 8px 4px; text-align: center; }
+    .fiche-badge { white-space: normal; }
     .graphe { flex: none; height: 180px; }
-    #goutte-sol { height: 190px; }
+    #goutte-sol { height: min(190px, 46vw); }
+}
+
+/* Tablette : deux tuiles côte à côte, les six plants sur une rangée */
+@media (min-width: 600px) and (max-width: 1099px) {
+    .tuile-jauge, .tuile-vent, .tuile-semaine, .tuile-temperature { grid-column: auto; }
+    .tuile-vent { order: 4; }
+    .duo { order: 5; }
+    .fiches { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .graphe { height: 210px; }
+    #goutte-sol { height: 150px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

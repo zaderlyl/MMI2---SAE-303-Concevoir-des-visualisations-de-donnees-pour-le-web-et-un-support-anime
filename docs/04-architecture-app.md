@@ -48,6 +48,14 @@ En AR, `ar.js` lit les plants du tracker visé avec la même fonction, au plus u
 | Humidité du sol | La nappe d'eau monte dans le cône de l'île (échelle de 0 à 30 %) |
 | Température du sol sous 5 °C | L'île se couvre de givre |
 
+## Les écrans
+
+| Largeur | Mise en page |
+|---------|--------------|
+| 1100 px et plus | Trois colonnes, l'île au centre, sans défilement si l'écran fait au moins 620 px de haut |
+| De 600 à 1099 px | L'île sur tout l'écran, puis les tuiles sur deux colonnes |
+| Moins de 600 px | L'île sur tout l'écran, puis les tuiles les unes sous les autres |
+
 ## Réglages du groupe (`commun.js`)
 
 ```js

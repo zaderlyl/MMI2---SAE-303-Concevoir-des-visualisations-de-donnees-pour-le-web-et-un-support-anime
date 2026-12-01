@@ -117,7 +117,7 @@ function afficherMassif(vue) {
 
     dessinerGoutte(elements.goutteSol, humidite, zone);
     elements.etatSol.textContent = LIBELLES_ETAT[etat];
-    elements.zoneCommune.textContent = zone ? 'Zone idéale ' + zone.min + ' à ' + zone.max + ' %' : '';
+    elements.zoneCommune.textContent = zone ? 'Zone idéale ' + zone.min + ' à ' + zone.max + '\u00a0%' : '';
     elements.humiditeSemaine.textContent = formaterValeur(humidite, 1);
     elements.temperature.textContent = formaterValeur(temperature, 1);
 
@@ -272,6 +272,15 @@ function numeroPlanche(index) {
 dessinerGoutte(elements.goutteSol, null, null);
 afficherSemaine(undefined, null);
 installerPanneauDemo(afficher);
-window.addEventListener('resize', afficher); // les graphiques se recalent sur la nouvelle place
+// Les graphiques se recalent sur la nouvelle place. On ne redessine qu'eux : sur téléphone, la barre d'adresse
+// qui se replie déclenche aussi "resize", et recréer les fiches ferait perdre le focus.
+window.addEventListener('resize', () => {
+    if (!donnees || demo.situations.has('panne')) return;
+    const vue = appliquerDemo(construireVue(donnees));
+    afficherSemaine(vue.semaine, calculerZoneCommune(vue.plants));
+});
+document.querySelector('#voir-mesures').addEventListener('click', () => {
+    document.querySelector('.section-fiches').scrollIntoView({ behavior: dureeAnimation() ? 'smooth' : 'auto' });
+});
 actualiser();
 setInterval(actualiser, DELAI_RAFRAICHISSEMENT);

@@ -247,6 +247,6 @@ function installerPanneauDemo(redessiner) {
     });
     panneau.append(rangee('demo-entete', titre, replier), corps);
     document.body.append(panneau);
-    if (window.matchMedia('(max-width: 959px)').matches) replier.click(); // sur téléphone, replié au départ
+    if (window.matchMedia('(max-width: 1099px)').matches) replier.click(); // sur téléphone, replié au départ
     rafraichir();
 }
