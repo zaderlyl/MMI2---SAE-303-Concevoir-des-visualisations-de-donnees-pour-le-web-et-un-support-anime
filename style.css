@@ -535,25 +535,72 @@ body {
 #statut { bottom: 24px; left: 50%; transform: translateX(-50%); margin: 0; white-space: nowrap; }
 #statut[hidden] { display: none; }
 
+/* L'arbre des mesures (ar-arbre.js) : des bulles reliées à l'île par des traits fins.
+   Le calque laisse passer les touchers ; seules les bulles les reçoivent. */
+#arbre { position: fixed; inset: 0; pointer-events: none; }
+#arbre[hidden] { display: none; }
+#arbre .branches { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* pathLength="1" : le trait mesure 1. Décalé de 1, il est invisible ; ramené à 0, il se dessine depuis l'île */
+.branche {
+    stroke: var(--texte);
+    stroke-opacity: 0.75;
+    stroke-width: 1.5;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    transition: stroke-dashoffset 250ms ease-out;
+    transition-delay: calc(var(--rang) * 70ms);
+}
+#arbre.ouvert .branche { stroke-dashoffset: 0; }
+
+/* Le conteneur est déplacé à chaque image par JavaScript (transform), sans transition */
+.noeud { position: absolute; left: 0; top: 0; pointer-events: auto; --couleur-etat: var(--unknown); }
+.noeud[data-etat="ok"] { --couleur-etat: var(--ok); }
+.noeud[data-etat="dry"] { --couleur-etat: var(--dry); }
+.noeud[data-etat="wet"] { --couleur-etat: var(--wet); }
+/* La bulle apparaît au bout de son trait : chaque bulle un peu après la précédente */
+.bulle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 1px solid var(--bordure);
+    border-radius: 999px;
+    background: rgba(25, 25, 25, 0.94);
+    color: var(--texte);
+    font: inherit;
+    cursor: pointer;
+    opacity: 0;
+    transform: scale(0.6);
+    transition: opacity 200ms ease-out, transform 200ms ease-out;
+    transition-delay: calc(var(--rang) * 70ms + 150ms);
+}
+#arbre.ouvert .bulle { opacity: 1; transform: none; }
+.noeud.choisi .bulle { border-color: var(--couleur-etat); }
+.bulle .pastille { width: 10px; height: 10px; border-radius: 50%; background: var(--couleur-etat); }
+.bulle .nom { font-family: var(--serif); font-size: 1rem; }
+.bulle .valeur { font-family: var(--mono); font-size: 1.1rem; color: var(--couleur-etat); }
+/* La racine : le massif entier, sa phrase-bilan dans la couleur de son état */
+.noeud-racine .bulle { flex-direction: column; gap: 2px; max-width: 240px; border-radius: 14px; border-color: var(--couleur-etat); cursor: default; }
+.noeud-racine .verdict { font-family: var(--serif); font-size: 1.1rem; text-align: center; }
+
+/* La carte d'une plante touchée dans l'arbre, en bas de l'écran.
+   Fond presque opaque : en plein soleil, un fond transparent laisse la vidéo brouiller le texte. */
 #panneau {
     position: fixed;
-    left: 12px;
-    right: 12px;
+    left: 50%;
     bottom: 12px;
+    transform: translateX(-50%);
+    width: min(420px, calc(100% - 24px));
     max-height: 45vh;
     overflow: auto;
-    padding: 12px 16px;
+    padding: 4px 16px;
+    border: 1px solid var(--bordure);
     border-radius: 16px;
-    background: rgba(25, 25, 25, 0.85);
+    background: rgba(25, 25, 25, 0.94);
 }
 #panneau[hidden] { display: none; }
-/* Le contenu du panneau : une colonne sur téléphone, plusieurs si l'écran est large */
-#panneau { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); column-gap: 20px; }
-#panneau > h2, #panneau > p { grid-column: 1 / -1; }
-#panneau > h2 { margin: 0; font-size: 1.1rem; }
-#panneau > p { margin: 8px 0 0; font-family: var(--mono); font-size: 0.8rem; color: var(--texte-doux); }
 
-.carte-ar { display: grid; gap: 6px; align-content: start; padding: 12px 0; border-top: 1px solid var(--bordure); }
+.carte-ar { display: grid; gap: 6px; align-content: start; padding: 12px 0; }
 .carte-ar[data-etat="ok"] { --couleur-etat: var(--ok); }
 .carte-ar[data-etat="dry"] { --couleur-etat: var(--dry); }
 .carte-ar[data-etat="wet"] { --couleur-etat: var(--wet); }

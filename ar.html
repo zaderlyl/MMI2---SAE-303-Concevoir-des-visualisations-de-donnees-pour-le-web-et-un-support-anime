@@ -13,9 +13,10 @@
 <body class="mode-ar">
     <div id="ar">
         <a-scene
-            mindar-image="autoStart: false; uiScanning: no; uiLoading: no; uiError: no; maxTrack: 1"
+            mindar-image="autoStart: false; uiScanning: no; uiLoading: no; uiError: no; maxTrack: 1;
+                          filterMinCF: 0.0001; filterBeta: 0.001"
             embedded color-space="sRGB" renderer="colorManagement: true"
-            vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
+            xr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
             <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
             <!-- Une ancre par tracker du pack : ar.js les crée à partir de l'API -->
         </a-scene>
@@ -23,6 +24,12 @@
 
     <a class="retour" href="index.html">← Tableau de bord</a>
     <p id="statut">Chargement…</p>
+    <!-- L'arbre des mesures, déplié au toucher et recalé sur l'île à chaque image (ar-arbre.js) -->
+    <div id="arbre" hidden>
+        <svg class="branches" aria-hidden="true"></svg>
+        <div class="noeuds"></div>
+    </div>
+    <!-- La carte détaillée de la plante touchée dans l'arbre -->
     <aside id="panneau" hidden></aside>
     <!-- Le modèle d'une carte de plante : mêmes classes que la vue plante du dashboard,
          remplie par remplirCartePlante (commun.js) -->
@@ -48,6 +55,7 @@
         </article>
     </template>
     <script src="commun.js"></script>
+    <script src="ar-arbre.js"></script>
     <script src="ar.js"></script>
 </body>
 </html>
