@@ -281,7 +281,7 @@ body {
 .tuile-vent[data-niveau="3"] { --teinte: #f0dc72; --duree: 2.6s; }
 .tuile-vent[data-niveau="4"] { --teinte: #f08a35; --duree: 1.9s; }
 .tuile-vent[data-niveau="5"] { --teinte: #e5573c; --duree: 1.4s; }
-.vent-corps { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; }
+.vent-contenu { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; }
 .vent-corps p { margin: 0; text-align: left; }
 #boussole { display: block; width: clamp(74px, 12vh, 128px); aspect-ratio: 1; }
 .secteur-0 { fill: #2a302b; }
@@ -639,6 +639,19 @@ body {
     .fiche-vignette { width: 38px; height: 40px; }
     .colonne > * { flex-shrink: 0; }
     .colonne-gauche .tuile { display: flex; flex: 1 0 auto; flex-direction: column; }
+
+    /* La tuile du vent descend jusqu'en bas de la colonne, et sa boussole prend la place libre */
+    .colonne-droite .tuile-vent { display: flex; flex: 1 0 auto; flex-direction: column; }
+    /* container-type : le contenu peut se mesurer à la place disponible (unités cqw et cqh) */
+    .vent-corps { flex: 1 0 clamp(74px, 12vh, 128px); container-type: size; }
+    .vent-contenu { height: 100%; align-content: center; }
+    #boussole { width: min(100cqh, 58cqw); }
+    /* Assez de hauteur : la boussole en grand, les chiffres dessous */
+    @container (min-height: 190px) {
+        .vent-contenu { grid-template-columns: 1fr; justify-items: center; gap: 6px; }
+        .vent-contenu #boussole { width: min(calc(100cqh - 72px), 100cqw, 230px); }
+        .vent-contenu p { text-align: center; }
+    }
 }
 /* Petit écran d'ordinateur : le centre est étroit, les fiches passent sur deux rangées */
 @media (min-width: 1100px) and (max-width: 1279px) {
