@@ -353,16 +353,17 @@ function rendreImage(maintenant) {
     for (const [code, objet] of objetsParCode) {
         objet.rotation.z += (objet.userData.inclinaisonVoulue - objet.rotation.z) * (mouvement ? 0.05 : 1);
         if (objet.userData.gouttes.visible) faireTomberGouttes(objet, mouvement ? maintenant : 0);
-        mettreEnAvant(objet, code === codeSurvole, mouvement);
+        mettreEnAvant(objet, code === codeSurvole && code !== codeCadre, mouvement);
     }
     placerInfoSurvol();
 
     renderer.render(scene, camera);
 }
 
-// La plante survolée grossit et son contour s'éclaire. En vue plante, rien : on sait déjà où l'on est.
+// La plante survolée grossit et son contour s'éclaire. En vue plante aussi, pour les autres plantes :
+// on voit qu'on peut passer de l'une à l'autre. La plante cadrée, elle, n'est jamais mise en avant (rendreImage).
 function mettreEnAvant(objet, survolee, mouvement) {
-    const enAvant = survolee && !codeCadre;
+    const enAvant = survolee;
     // L'échelle avance de 15 % vers la valeur voulue à chaque image : la plante grossit en douceur
     objet.userData.grossissement += ((enAvant ? GROSSISSEMENT_SURVOL : 0) - objet.userData.grossissement) * (mouvement ? 0.15 : 1);
     objet.scale.setScalar(objet.userData.echelleBase * (1 + objet.userData.grossissement));
@@ -543,7 +544,9 @@ function planteSous(evenement) {
     return plantePointee(evenement);
 }
 
-// Un rayon part de la caméra, à travers le point touché, et on regarde quelle zone tactile il traverse en premier
+// Un rayon part de la caméra, à travers le point touché. D'abord sur les plantes elles-mêmes : les zones
+// tactiles se chevauchent (celle de l'aloès, large, couvre ses voisines) et la première traversée volait le clic.
+// Les zones ne servent qu'en secours, quand le pointeur frôle une plante sans la toucher.
 function plantePointee(evenement) {
     if (evenement.target !== canvas) return null; // un clic sur une carte ou un bouton par-dessus l'île
     const rect = canvas.getBoundingClientRect();
@@ -552,6 +555,8 @@ function plantePointee(evenement) {
         -((evenement.clientY - rect.top) / rect.height) * 2 + 1,
     );
     rayon.setFromCamera(pointeur, camera);
+    const surLaPlante = rayon.intersectObjects([...objetsParCode.values()], false)[0];
+    if (surLaPlante) return surLaPlante.object.userData.zone.userData.code;
     const touchee = rayon.intersectObjects(zonesTactiles, false)[0];
     return touchee ? touchee.object.userData.code : null;
 }
@@ -580,7 +585,8 @@ function montrerSurvol(code) {
 
 // À chaque image, l'étiquette suit le sommet de la plante à l'écran (l'île flotte et tourne)
 function placerInfoSurvol() {
-    const objet = codeSurvole && !codeCadre ? objetsParCode.get(codeSurvole) : null;
+    // Pas d'étiquette sur la plante cadrée : sa fiche est déjà affichée (juste après un clic, la souris est encore dessus)
+    const objet = codeSurvole && codeSurvole !== codeCadre ? objetsParCode.get(codeSurvole) : null;
     infoSurvol.hidden = !objet;
     if (!objet) return;
     // Le haut de la plante, ramené dans le repère de l'écran : x et y vont de -1 à 1

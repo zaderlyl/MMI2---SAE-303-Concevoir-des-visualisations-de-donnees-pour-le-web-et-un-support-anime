@@ -28,6 +28,47 @@ const PHRASES_ETAT = {
     unknown: 'attend une mesure',
 };
 
+// ---------- Démo : forcer une situation pour la montrer ----------
+// index.html?demo=froid, ?demo=sec, ?demo=froid,humide… Les vraies mesures sont lues, puis modifiées
+// avant l'affichage : tout le reste du code les traite comme de vraies données.
+//   froid    : sol à 2 °C, l'herbe de l'île se couvre de givre
+//   sec      : tous les plants ont soif (4 %)          humide  : tous ont trop d'eau (28 %)
+//   melange  : le 1er plant a soif, le 2e a trop d'eau, les autres vont bien
+//   inconnu  : la sonde n'a rien envoyé                 ancienne : dernière mesure il y a 2 h
+//   panne    : l'API ne répond pas
+const DEMO = (new URLSearchParams(location.search).get('demo') || '').split(',').filter(Boolean);
+
+function appliquerDemo(plants) {
+    if (DEMO.length === 0) return plants;
+    return plants.map((original, rang) => {
+        const plant = structuredClone(original); // on ne touche pas aux données lues
+        const regler = (capteur, valeur) => {
+            const mesure = trouverMesure(plant, capteur);
+            if (mesure) mesure.v = valeur;
+        };
+        const etat = (nouveau) => { plant.soil_status = { ...plant.soil_status, state: nouveau }; };
+
+        if (DEMO.includes('froid')) regler('soil_temperature', 2);
+        if (DEMO.includes('sec') || (DEMO.includes('melange') && rang === 0)) {
+            etat('dry');
+            regler('soil_moisture', 4);
+        }
+        if (DEMO.includes('humide') || (DEMO.includes('melange') && rang === 1)) {
+            etat('wet');
+            regler('soil_moisture', 28);
+        }
+        if (DEMO.includes('ancienne')) {
+            const ilYADeuxHeures = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+            for (const mesure of plant.latest || []) mesure.t = ilYADeuxHeures;
+        }
+        if (DEMO.includes('inconnu')) {
+            plant.latest = [];
+            etat('unknown');
+        }
+        return plant;
+    });
+}
+
 let derniereMiseAJour = null; // heure du dernier affichage réussi
 let lectureEnCours = false; // vrai pendant qu'on attend l'API
 
@@ -40,8 +81,9 @@ async function afficherTableauDeBord() {
     let tracker;
     let plants;
     try {
+        if (DEMO.includes('panne')) throw new Error('démo : API injoignable');
         tracker = await lireApi('/ar/trackers/' + MON_TRACKER);
-        plants = await lirePlants(tracker.plants);
+        plants = appliquerDemo(await lirePlants(tracker.plants));
     } catch (erreur) {
         afficherPanne();
         return;
