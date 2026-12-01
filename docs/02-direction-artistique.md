@@ -48,7 +48,7 @@ L'état ne passe pas que par la couleur : chaque carte l'écrit aussi (« Trop s
 
 ## La météo en graphique
 
-L'humidité du sol est une goutte à facettes qui se remplit, aux couleurs de l'état, avec la zone idéale en pointillés.
+L'humidité du sol est une goutte à facettes qui se remplit, aux couleurs de l'état, avec la zone idéale en pointillés. La semaine est un relief à facettes, sur une échelle resserrée et écrite, pour que de petites variations se voient.
 
 Chaque dessin change de forme et de couleur avec sa valeur. Seuls la pluie et le vent bougent, lentement. Le niveau est toujours écrit en toutes lettres sous le dessin.
 

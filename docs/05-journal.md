@@ -68,6 +68,7 @@ Rendu du soir déposé : oui / non (heure)
 - (Lino) Téléphone : l'île d'abord, les mesures en dessous
 - (Lino) Moins d'animations, courbe d'humidité remplacée par un réservoir par jour
 - (Lino) Jauge en arc remplacée par une goutte qui se remplit ; le verdict n'apparaît qu'en cas de souci
+- (Lino) Humidité sur 7 jours : un relief à facettes sur une échelle resserrée, écrite sous le graphique
 - (Lino) Après relecture : cumul de pluie, historique partiel et jours sans mesure corrigés, icône du mode AR
 - (Lino) Un plant illisible n'arrête plus le dashboard, abandon d'une lecture après 15 s
 

@@ -142,14 +142,18 @@ body {
 .graphe-chiffre { fill: var(--texte); font-family: var(--mono); font-size: 8.5px; }
 .graphe-chiffre-doux { fill: var(--texte-doux); }
 
-.reservoir { --teinte: var(--ok); opacity: 0.7; }
-.reservoir-dry { --teinte: var(--dry); }
-.reservoir-wet { --teinte: var(--wet); }
-.reservoir.aujourdhui { opacity: 1; }
-.reservoir.aujourdhui .graphe-chiffre { font-weight: 500; fill: var(--teinte); }
-.reservoir-fond { fill: #2c2c28; }
-.reservoir-clair { fill: var(--teinte); }
-.reservoir-ombre { fill: color-mix(in srgb, var(--teinte) 68%, #000); }
+.relief { --teinte: var(--ok); }
+.relief-dry { --teinte: var(--dry); }
+.relief-wet { --teinte: var(--wet); }
+.relief-1 { fill: color-mix(in srgb, var(--teinte) 84%, #fff); }
+.relief-2 { fill: color-mix(in srgb, var(--teinte) 88%, #000); }
+.relief-3 { fill: color-mix(in srgb, var(--teinte) 66%, #000); }
+.relief-4 { fill: color-mix(in srgb, var(--teinte) 46%, #000); }
+.relief-crete { stroke: var(--texte); stroke-width: 1.5; stroke-linecap: round; }
+.relief-point { fill: var(--tuile); stroke: var(--texte); stroke-width: 1.2; }
+.relief-jour.aujourdhui .relief-point { fill: var(--teinte); }
+.relief-jour.aujourdhui .graphe-chiffre { font-weight: 500; fill: var(--teinte); }
+#legende-semaine { min-height: 1.2em; } /* la place est réservée avant que la légende arrive */
 .zone-limite { stroke: var(--texte); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.7; }
 
 .barre { --teinte: var(--unknown); }

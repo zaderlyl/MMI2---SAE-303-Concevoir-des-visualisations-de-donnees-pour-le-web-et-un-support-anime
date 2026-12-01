@@ -10,8 +10,8 @@ const elements = {
     temperature: document.querySelector('#temperature'),
     humiditeSemaine: document.querySelector('#humidite-semaine'),
     tendance: document.querySelector('#tendance'),
-    reservoirs: document.querySelector('#reservoirs'),
-    legendeZone: document.querySelector('#legende-zone'),
+    relief: document.querySelector('#relief'),
+    legendeSemaine: document.querySelector('#legende-semaine'),
     barres: document.querySelector('#barres'),
     heure: document.querySelector('#heure'),
     ageMesure: document.querySelector('#age-mesure'),
@@ -131,10 +131,9 @@ function afficherMassif(vue) {
 
 function afficherSemaine(semaine, zone) {
     // semaine vaut undefined tant qu'on lit, null si la lecture a échoué : les graphiques disent lequel
-    dessinerReservoirs(elements.reservoirs, semaine && semaine.humidite, zone);
+    elements.legendeSemaine.textContent = dessinerRelief(elements.relief, semaine && semaine.humidite, zone);
     dessinerBarres(elements.barres, semaine && semaine.temperature);
     elements.tendance.textContent = decrireTendance(semaine && semaine.humidite);
-    elements.legendeZone.textContent = zone ? 'Pointillés : zone ' + zone.min + ' à ' + zone.max + ' %' : '';
 }
 
 // La plage où toutes les espèces sont bien : le plus haut des minimums, le plus bas des maximums

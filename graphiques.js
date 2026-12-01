@@ -1,4 +1,4 @@
-// Les graphiques du sol, dessinés en SVG : la goutte d'humidité, les réservoirs de la semaine et la température par jour.
+// Les graphiques du sol, dessinés en SVG : la goutte d'humidité, le relief de la semaine et la température par jour.
 // creerElement vient de ile.js : il crée un élément SVG avec ses attributs.
 
 function limiter(valeur, min, max) {
@@ -97,9 +97,9 @@ function dessinerGoutte(svg, mesure, zone) {
     svg.setAttribute('aria-label', 'Humidité du sol : ' + (valeur === null ? 'pas de mesure' : texte));
 }
 
-// ---------- L'humidité sur 7 jours : un réservoir par jour, rempli jusqu'au niveau moyen ----------
+// ---------- L'humidité sur 7 jours : un relief à facettes, sur une échelle resserrée ----------
 
-const RESERVOIRS = { largeur: 196, haut: 18 }; // à droite des réservoirs, la place des valeurs de la zone
+const RELIEF = { gauche: 13, droite: 207, haut: 22 };
 
 // La hauteur du viewBox (large de 220) qui épouse la place laissée au graphique, pour la remplir sans déformer
 function hauteurDuGraphe(svg, minimum) {
@@ -108,51 +108,82 @@ function hauteurDuGraphe(svg, minimum) {
     return hauteur;
 }
 
-function dessinerReservoirs(svg, jours, zone) {
+// L'échelle suit les mesures de la semaine, au demi-point près : de petites variations se voient.
+// Elle est écrite sous le graphique, pour ne pas faire passer 0,7 point pour une chute.
+function echelleResserree(valeurs) {
+    return {
+        min: Math.max(0, Math.floor((Math.min(...valeurs) - 0.4) * 2) / 2),
+        max: Math.ceil((Math.max(...valeurs) + 0.4) * 2) / 2,
+    };
+}
+
+// Dessine le relief et renvoie la légende qui donne son échelle
+function dessinerRelief(svg, jours, zone) {
     const releves = (jours || []).filter((jour) => jour.v !== null);
     const hauteur = hauteurDuGraphe(svg, 120);
-    const base = hauteur - 18; // sous les réservoirs, la ligne des jours
+    const base = hauteur - 18; // sous le relief, la ligne des jours
     if (releves.length === 0) {
         svg.replaceChildren(texteSvg(110, hauteur / 2, 'graphe-legende',
             jours === undefined ? 'Lecture de l\'historique…' : 'Historique indisponible'));
-        return;
+        return '';
     }
-    const plafond = Math.max(HUMIDITE_MAX, ...releves.map((jour) => jour.v));
-    const y = (v) => base - limiter(v / plafond, 0, 1) * (base - RESERVOIRS.haut);
-    const colonne = RESERVOIRS.largeur / jours.length;
+    const echelle = echelleResserree(releves.map((jour) => jour.v));
+    const x = (i) => RELIEF.gauche + i * (RELIEF.droite - RELIEF.gauche) / (jours.length - 1);
+    const plancher = base - 12; // la valeur la plus basse garde un peu d'épaisseur sous elle
+    const y = (v) => plancher - (v - echelle.min) / (echelle.max - echelle.min) * (plancher - RELIEF.haut);
+    const teinte = (v) => 'relief relief-' + etatSelonZone(v, zone);
 
-    const reservoirs = jours.map((jour, i) => {
-        const centre = colonne * (i + 0.5);
-        const [gauche, droite] = [centre - 10, centre + 10];
-        const connu = jour.v !== null; // un jour sans mesure garde son réservoir, vide
-        const classes = 'reservoir reservoir-' + (connu ? etatSelonZone(jour.v, zone) : 'unknown')
+    // Entre deux jours mesurés, quatre facettes autour d'un point central. Un jour sans mesure laisse un vide.
+    const dessin = [];
+    for (let i = 0; i < jours.length - 1; i++) {
+        const [veille, jour] = [jours[i], jours[i + 1]];
+        if (veille.v === null || jour.v === null) continue;
+        const [a, b] = [[x(i), y(veille.v)], [x(i + 1), y(jour.v)]];
+        const [piedA, piedB] = [[a[0], base], [b[0], base]];
+        // Le point central penche d'un côté puis de l'autre : les facettes ne se répètent pas
+        const cretes = (a[1] + b[1]) / 2;
+        const centre = [a[0] + (b[0] - a[0]) * (i % 2 ? 0.3 : 0.7), cretes + (base - cretes) * (i % 2 ? 0.6 : 0.42)];
+        const segment = creerElement('g', { class: teinte(jour.v) });
+        segment.append(
+            creerPolygone([a, b, centre], 'relief-1'),
+            creerPolygone([a, centre, piedA], 'relief-3'),
+            creerPolygone([b, piedB, centre], 'relief-2'),
+            creerPolygone([centre, piedB, piedA], 'relief-4'),
+            creerElement('line', { class: 'relief-crete', x1: a[0], y1: a[1], x2: b[0], y2: b[1] }),
+        );
+        dessin.push(segment);
+    }
+
+    // Les limites de la zone idéale, seulement quand elles tombent dans l'échelle affichée
+    for (const limite of zone ? [zone.min, zone.max] : []) {
+        if (limite <= echelle.min || limite >= echelle.max) continue;
+        dessin.push(
+            creerElement('line', { class: 'zone-limite', x1: 4, x2: 216, y1: y(limite), y2: y(limite) }),
+            texteSvg(204, y(limite) - 3, 'graphe-legende', limite + ' %'),
+        );
+    }
+
+    jours.forEach((jour, i) => {
+        const connu = jour.v !== null;
+        const classes = (connu ? teinte(jour.v) : 'relief') + ' relief-jour'
             + (i === jours.length - 1 ? ' aujourdhui' : '');
         const groupe = creerElement('g', { class: classes });
-        groupe.append(creerElement('rect', {
-            class: 'reservoir-fond', x: gauche, y: RESERVOIRS.haut, width: 20, height: base - RESERVOIRS.haut, rx: 3,
-        }));
         if (connu) {
-            // La surface de l'eau est cassée en deux facettes, une claire et une sombre
-            const niveau = y(jour.v);
+            const sommet = y(jour.v);
             groupe.append(
-                creerPolygone([[gauche, niveau], [centre, niveau - 4], [centre, base], [gauche, base]], 'reservoir-clair'),
-                creerPolygone([[centre, niveau - 4], [droite, niveau], [droite, base], [centre, base]], 'reservoir-ombre'),
+                creerPolygone([[x(i), sommet - 4], [x(i) + 3.5, sommet], [x(i), sommet + 4], [x(i) - 3.5, sommet]],
+                    'relief-point'),
+                texteSvg(x(i), sommet - 8, 'graphe-chiffre', enFrancais(jour.v)),
             );
+        } else {
+            groupe.append(texteSvg(x(i), (RELIEF.haut + base) / 2, 'graphe-chiffre', '—'));
         }
-        groupe.append(
-            texteSvg(centre, 11, 'graphe-chiffre', connu ? enFrancais(jour.v) : '—'),
-            texteSvg(centre, hauteur - 4, 'graphe-legende', initialeDuJour(jour.t)),
-        );
+        groupe.append(texteSvg(x(i), hauteur - 4, 'graphe-legende', initialeDuJour(jour.t)));
         ajouterBulle(groupe, nomDuJour(jour.t) + ' : ' + (connu ? enFrancais(jour.v) + ' %' : 'pas de mesure'));
-        return groupe;
+        dessin.push(groupe);
     });
-
-    // Les limites de la zone idéale, en pointillés par-dessus l'eau
-    const limites = !zone ? [] : [zone.min, zone.max].flatMap((limite) => [
-        creerElement('line', { class: 'zone-limite', x1: 0, x2: RESERVOIRS.largeur + 2, y1: y(limite), y2: y(limite) }),
-        texteSvg(209, y(limite) + 3, 'graphe-legende', limite + ' %'),
-    ]);
-    svg.replaceChildren(...reservoirs, ...limites);
+    svg.replaceChildren(...dessin);
+    return 'Échelle zoomée : ' + enFrancais(echelle.min) + ' à ' + enFrancais(echelle.max) + ' %';
 }
 
 // "↓ 0,8 pt en 7 jours" : la différence entre le premier et le dernier jour mesurés

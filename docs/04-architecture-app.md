@@ -12,7 +12,7 @@ On est partis de la structure du [tuto MindAR](https://cours.marill.dev/tuto-min
 | `commun.js`    | Code partagé : réglages, lecture de l'API, formats, états du sol, cartes de plante, réactions du modèle 3D |
 | `dashboard.js` | Lit les données, remplit le dashboard et le rafraîchit chaque minute |
 | `meteo.js`     | Lit la station météo et l'historique sur 7 jours |
-| `graphiques.js` | Goutte d'humidité, réservoirs de la semaine et température par jour (SVG) |
+| `graphiques.js` | Goutte d'humidité, relief de la semaine et température par jour (SVG) |
 | `widgets-meteo.js` | Soleil (UV), pluie et boussole du vent (SVG) |
 | `demo.js`      | Panneau de démo : forcer et faire évoluer les valeurs |
 | `ile.js`       | L'île dessinée en SVG : la vue de secours, affichée tant que la 3D n'est pas là |
