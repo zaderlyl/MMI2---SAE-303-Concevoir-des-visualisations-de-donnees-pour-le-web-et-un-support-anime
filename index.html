@@ -23,28 +23,33 @@
 
     <header class="entete">
         <h1><span id="zone">Chargement…</span> <span class="surtitre">Herbier connecté · <span id="numero">T10</span> · Jardin de l'IUT de Béziers</span></h1>
+        <!-- L'information principale : l'état du massif en une phrase -->
+        <div class="statut">
+            <p id="verdict" class="verdict" aria-live="polite">Lecture des sondes…</p>
+            <p class="etiquette">mesuré à <span id="heure">—</span> <span id="age-mesure"></span></p>
+        </div>
         <a class="bouton-ar" href="ar.html">Voir en AR</a>
     </header>
 
+    <p id="alerte" class="alerte" role="status" hidden></p>
+
     <main class="tableau" aria-labelledby="verdict">
 
-        <!-- Colonne de gauche : l'heure et le sol -->
+        <!-- Colonne de gauche : la semaine du sol -->
         <div class="colonne colonne-gauche">
-            <section class="tuile horloge">
-                <h2 class="tuile-titre">Heure de Paris</h2>
-                <svg class="cadran" viewBox="0 0 100 100" aria-hidden="true">
-                    <g class="graduations"></g>
-                    <line id="aiguille-heures" class="aiguille aiguille-heures" x1="50" y1="50" x2="50" y2="28"/>
-                    <line id="aiguille-minutes" class="aiguille" x1="50" y1="50" x2="50" y2="16"/>
-                    <circle class="axe" cx="50" cy="50" r="3"/>
-                </svg>
-                <p class="horloge-heure" id="heure">—</p>
-                <p class="etiquette" id="age-mesure">dernière mesure</p>
+            <section class="tuile tuile-semaine">
+                <h2 class="tuile-titre">Humidité · 7 jours</h2>
+                <p class="grand-chiffre" id="humidite-semaine">—</p>
+                <p class="etiquette" id="tendance"></p>
+                <svg id="reservoirs" class="graphe" viewBox="0 0 220 120" role="img" aria-label="Humidité du sol, moyenne de chaque jour sur 7 jours"></svg>
+                <p class="etiquette" id="legende-zone"></p>
             </section>
 
-            <section class="tuile">
-                <h2 class="tuile-titre"><img class="picto-titre" src="assets/low-poly/picto-temperature.svg" alt="">Température du sol</h2>
+            <section class="tuile tuile-temperature">
+                <h2 class="tuile-titre terre"><img class="picto-titre" src="assets/low-poly/picto-temperature.svg" alt="">Température du sol</h2>
                 <p class="grand-chiffre" id="temperature">—</p>
+                <p class="etiquette">min · moyenne · max par jour</p>
+                <svg id="barres" class="graphe" viewBox="0 0 220 134" role="img" aria-label="Température du sol : minimum, moyenne et maximum de chaque jour sur 7 jours"></svg>
             </section>
         </div>
 
@@ -97,27 +102,51 @@
             </section>
         </div>
 
-        <!-- Colonne de droite : l'humidité et ce qui se passe -->
+        <!-- Colonne de droite : le sol maintenant, puis la météo -->
         <div class="colonne colonne-droite">
-            <section class="tuile">
+            <section class="tuile tuile-jauge">
                 <h2 class="tuile-titre"><img class="picto-titre" src="assets/low-poly/picto-humidite.svg" alt="">Humidité du sol</h2>
-                <p class="humidite"><span id="humidite" class="humidite-valeur">—</span></p>
-                <div id="jauge-massif" class="jauge jauge-large" aria-hidden="true">
-                    <span class="jauge-zone"></span>
-                    <span class="jauge-repere"></span>
+                <svg id="jauge-arc" viewBox="0 0 200 118" role="img" aria-label="Jauge d'humidité du sol"></svg>
+                <p class="etat-sol" id="etat-sol">—</p>
+                <p class="etiquette" id="zone-commune"></p>
+            </section>
+
+            <div class="duo">
+                <section class="tuile meteo tuile-uv" data-niveau="inconnu">
+                    <h2 class="tuile-titre terre">Indice UV</h2>
+                    <svg id="soleil" viewBox="-54 -54 108 108" aria-hidden="true"></svg>
+                    <p class="meteo-valeur" id="uv-valeur">—</p>
+                    <p class="meteo-niveau" id="uv-niveau">Lecture…</p>
+                </section>
+
+                <section class="tuile meteo tuile-pluie" data-niveau="inconnu">
+                    <h2 class="tuile-titre">Pluie</h2>
+                    <svg id="nuage" viewBox="0 0 100 84" aria-hidden="true"></svg>
+                    <div class="intensite" aria-hidden="true"><span></span><span></span><span></span></div>
+                    <p class="meteo-valeur" id="pluie-intensite">—</p>
+                    <p class="meteo-niveau" id="pluie-niveau">Lecture…</p>
+                    <div class="cumul">
+                        <div class="eprouvette" aria-hidden="true"><span class="eau"></span></div>
+                        <p><strong id="pluie-cumul">—</strong><span class="etiquette">aujourd'hui</span></p>
+                    </div>
+                </section>
+            </div>
+
+            <section class="tuile meteo tuile-vent" data-niveau="inconnu">
+                <h2 class="tuile-titre terre">Vent</h2>
+                <div class="vent-corps">
+                    <svg id="boussole" viewBox="-62 -62 124 124" aria-hidden="true"></svg>
+                    <div>
+                        <p class="meteo-valeur" id="vent-vitesse">—</p>
+                        <p class="meteo-niveau" id="vent-niveau">Lecture…</p>
+                        <p class="etiquette" id="vent-direction"></p>
+                    </div>
                 </div>
-                <p class="jauge-graduation" aria-hidden="true"><span>0 %</span><span>30 %</span></p>
-                <p id="zone-commune" class="note"></p>
-                <p id="verdict" class="verdict" aria-live="polite">Lecture des sondes…</p>
+                <dl class="rafales">
+                    <dt class="etiquette">Rafale</dt><dd><span class="barre-rafale" aria-hidden="true"></span><span id="vent-rafale">—</span></dd>
+                    <dt class="etiquette">Max du jour</dt><dd><span class="barre-rafale barre-rafale-max" aria-hidden="true"></span><span id="vent-rafale-max">—</span></dd>
+                </dl>
             </section>
-
-            <section class="tuile">
-                <h2 class="tuile-titre">En ce moment</h2>
-                <ul id="en-ce-moment" class="en-ce-moment"></ul>
-            </section>
-
-            <p class="note note-rafraichissement">Données de l'API du jardin, rafraîchies chaque minute.</p>
-            <p id="alerte" class="alerte" role="status" hidden></p>
         </div>
     </main>
 
@@ -146,6 +175,10 @@
     <script src="commun.js"></script>
     <script src="ile.js"></script>
     <script src="zoom.js"></script>
+    <script src="graphiques.js"></script>
+    <script src="meteo.js"></script>
+    <script src="widgets-meteo.js"></script>
+    <script src="demo.js"></script>
     <script src="dashboard.js"></script>
     <!-- L'île 3D remplace l'île SVG si WebGL et le modèle sont disponibles -->
     <script type="module" src="scene3d.js"></script>

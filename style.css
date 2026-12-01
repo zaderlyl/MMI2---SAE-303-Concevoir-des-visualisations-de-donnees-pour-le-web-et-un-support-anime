@@ -63,19 +63,33 @@ body {
     white-space: nowrap;
 }
 
-/* ========== En-tête : une seule ligne ========== */
+/* ========== En-tête : le titre, l'état du massif, le bouton AR ========== */
 .entete {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 16px;
-    height: var(--hauteur-entete);
-    padding: 0 20px;
+    min-height: var(--hauteur-entete);
+    padding: 6px 20px;
     border-bottom: 1px solid var(--bordure);
 }
 
 .entete h1 { margin: 0; font-size: 1.6rem; font-weight: 700; }
 .surtitre { margin-left: 10px; font-family: var(--mono); font-size: 0.72rem; font-weight: 400; color: var(--texte-doux); }
+
+/* L'information principale : une phrase, précédée d'un point de la couleur de l'état du massif */
+.statut { margin-left: auto; text-align: right; }
+.verdict { margin: 0; font-size: 1.2rem; font-weight: 700; line-height: 1.2; }
+.verdict::before {
+    content: '';
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    margin-right: 9px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+    transition: background 1s;
+}
 
 .bouton-ar {
     flex: none;
@@ -106,69 +120,212 @@ body {
     border-radius: 8px;
 }
 
-/* Le bandeau en haut de chaque tuile, vert forêt ou brun terre en alternance */
+/* Le bandeau en haut de chaque tuile, vert forêt ou brun terre */
 .tuile-titre {
-    margin: -14px -16px 12px;
+    margin: -14px -16px 10px;
     padding: 5px 12px;
     border-radius: 7px 7px 0 0;
     background: var(--foret);
     font-size: 0.9rem;
     font-weight: 700;
 }
-.colonne .tuile:nth-child(even) .tuile-titre { background: var(--terre); }
+.tuile-titre.terre { background: var(--terre); }
 /* Les pictos de Lilian devant le titre (alt vide : le titre dit déjà la même chose) */
 .picto-titre { width: 1.3em; height: 1.3em; margin-right: 6px; vertical-align: -0.3em; }
 
-/* ---------- L'horloge : l'heure de Paris de la dernière mesure ---------- */
-.horloge { text-align: center; }
-.horloge .tuile-titre { text-align: left; }
-.horloge { padding-bottom: 10px; }
-.cadran { width: 104px; display: block; margin: 0 auto 6px; }
-.graduations line { stroke: var(--texte-doux); stroke-linecap: round; }
-.aiguille { stroke: var(--texte); stroke-width: 2; stroke-linecap: round; }
-.aiguille-heures { stroke-width: 3.5; }
-.axe { fill: var(--accent); }
-.horloge-heure { margin: 0; font-size: 1.3rem; font-weight: 500; }
-
-.grand-chiffre { margin: 0; font-size: 2.2rem; font-weight: 700; line-height: 1; }
-
-/* ---------- L'humidité ---------- */
-.humidite { margin: 0 0 14px; }
-.humidite-valeur {
-    font-size: 4rem;
-    font-weight: 700;
-    line-height: 1;
-    color: var(--accent);
-    transition: color 1s;
-}
-
-.verdict { margin: 14px 0 0; font-size: 1.15rem; font-style: italic; }
+.grand-chiffre { margin: 0; font-size: 2rem; font-weight: 700; line-height: 1; }
 .note { margin: 6px 0 0; font-size: 0.85rem; color: var(--texte-doux); }
-.note-rafraichissement { margin-top: auto; font-family: var(--mono); font-size: 0.7rem; }
 
-/* ---------- En ce moment : une ligne par plant, un point de la couleur de son état ---------- */
-.en-ce-moment { margin: 0; padding: 0; list-style: none; font-size: 0.95rem; line-height: 1.85; }
-.en-ce-moment li::before {
-    content: '';
-    display: inline-block;
-    width: 7px;
-    height: 7px;
-    margin-right: 9px;
-    border-radius: 50%;
-    vertical-align: 2px;
-    background: var(--couleur-etat);
+/* ========== La semaine du sol : humidité et températures (graphiques.js) ========== */
+.graphe { display: block; width: 100%; flex: 1 1 0; min-height: 96px; margin-top: 6px; }
+.graphe-legende { fill: var(--texte-doux); font-family: var(--mono); font-size: 9px; }
+.graphe-chiffre { fill: var(--texte); font-family: var(--mono); font-size: 8.5px; }
+.graphe-chiffre-doux { fill: var(--texte-doux); }
+
+.reservoir { --teinte: var(--ok); opacity: 0.7; }
+.reservoir-dry { --teinte: var(--dry); }
+.reservoir-wet { --teinte: var(--wet); }
+.reservoir.aujourdhui { opacity: 1; }
+.reservoir.aujourdhui .graphe-chiffre { font-weight: 500; fill: var(--teinte); }
+.reservoir-fond { fill: #2c2c28; }
+.reservoir-clair { fill: var(--teinte); }
+.reservoir-ombre { fill: color-mix(in srgb, var(--teinte) 68%, #000); }
+.zone-limite { stroke: var(--texte); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.7; }
+
+.barre { --teinte: var(--unknown); }
+.barre-gel { --teinte: #d5ecf8; }
+.barre-frais { --teinte: #82b9de; }
+.barre-doux { --teinte: #b3d98c; }
+.barre-chaud { --teinte: #e6a75b; }
+.barre-brulant { --teinte: #e2603f; }
+.barre-guide { stroke: var(--bordure); stroke-width: 1; }
+.barre-clair { fill: var(--teinte); }
+.barre-ombre { fill: color-mix(in srgb, var(--teinte) 68%, #000); }
+.barre-moyenne { fill: var(--fond); stroke: var(--texte); stroke-width: 1.5; }
+
+/* ========== La jauge en arc ========== */
+#jauge-arc { display: block; width: 100%; height: clamp(80px, 13vh, 140px); }
+.cran { fill: #34342f; transition: fill 0.35s; }
+.cran.dans-zone { fill: #3f5e45; }
+.cran.rempli { fill: color-mix(in srgb, var(--accent) 55%, #2b2b27); }
+.cran.rempli.dans-zone { fill: var(--accent); }
+.jauge-aiguille { fill: var(--texte); transform-origin: 100px 100px; transition: transform 1s; }
+.jauge-valeur { fill: var(--texte); font-family: var(--serif); font-size: 27px; font-weight: 700; }
+.etat-sol { margin: 2px 0 0; text-align: center; font-weight: 700; color: var(--accent); }
+.tuile-jauge .etiquette { text-align: center; }
+
+/* ========== La météo (widgets-meteo.js) : data-niveau choisit la teinte et le mouvement ========== */
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.meteo { --teinte: var(--unknown); min-width: 0; }
+.meteo-valeur { margin: 2px 0 0; text-align: center; font-size: 1.3rem; font-weight: 700; line-height: 1.15; white-space: nowrap; }
+.meteo-niveau { margin: 0; text-align: center; font-family: var(--mono); font-size: 0.72rem; color: var(--teinte); }
+
+/* ---------- Le soleil : --force va de 0 (UV nul) à 1 (UV 11) ---------- */
+.tuile-uv {
+    --force: 0;
+    display: flex;
+    flex-direction: column;
+    background:
+        radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--teinte) calc(var(--force) * 38%), transparent), transparent 72%),
+        var(--tuile);
 }
-.en-ce-moment li[data-etat="ok"] { --couleur-etat: var(--ok); }
-.en-ce-moment li[data-etat="dry"] { --couleur-etat: var(--dry); }
-.en-ce-moment li[data-etat="wet"] { --couleur-etat: var(--wet); }
-.en-ce-moment li[data-etat="unknown"] { --couleur-etat: var(--unknown); }
-.en-ce-moment em { font-weight: 500; }
+.tuile-uv[data-niveau="nul"] { --teinte: #a89f84; }
+.tuile-uv[data-niveau="faible"] { --teinte: #f0dc72; }
+.tuile-uv[data-niveau="modere"] { --teinte: #f6bd45; }
+.tuile-uv[data-niveau="eleve"] { --teinte: #f08a35; }
+.tuile-uv[data-niveau="tres-eleve"] { --teinte: #e5573c; }
+.tuile-uv[data-niveau="extreme"] { --teinte: #cf63d6; }
+.tuile-uv[data-niveau="nuit"] { --teinte: #a9bde0; }
+#soleil { display: block; width: 100%; flex: 1 0 auto; height: clamp(60px, 11vh, 120px); }
+.soleil-halo { fill: var(--teinte); opacity: calc(0.05 + var(--force) * 0.25); }
+.soleil-rayon { fill: #3d3d37; transform: scale(0.9); transition: fill 0.4s, transform 0.4s; }
+.soleil-rayon.allume { fill: var(--teinte); transform: scale(calc(0.93 + var(--force) * 0.12)); }
+.soleil-disque polygon { transition: fill 0.5s; }
+.soleil-disque .facette-0 { fill: var(--teinte); }
+.soleil-disque .facette-1 { fill: color-mix(in srgb, var(--teinte) 80%, #fff); }
+.soleil-disque .facette-2 { fill: color-mix(in srgb, var(--teinte) 80%, #000); }
+
+.lune, .soleil-halo, .soleil-rayons, .soleil-disque { transition: opacity 0.8s; }
+.lune { opacity: 0; }
+.tuile-uv[data-niveau="nuit"] .lune { opacity: 1; }
+.tuile-uv[data-niveau="nuit"] :is(.soleil-rayons, .soleil-disque) { opacity: 0; }
+.lune-corps { fill: #dfe6f5; }
+.etoile { fill: #f6f0d2; }
+
+/* ---------- La pluie : --remplissage est la hauteur d'eau dans l'éprouvette, de 0 à 1 ---------- */
+.tuile-pluie { --remplissage: 0; --duree: 2.2s; transition: background 0.8s; }
+.tuile-pluie[data-niveau="0"] { --teinte: var(--texte-doux); }
+.tuile-pluie[data-niveau="1"] { --teinte: #b4daf0; --duree: 2.2s; background: color-mix(in srgb, #82b9de 7%, var(--tuile)); }
+.tuile-pluie[data-niveau="2"] { --teinte: #82b9de; --duree: 1.7s; background: color-mix(in srgb, #82b9de 14%, var(--tuile)); }
+.tuile-pluie[data-niveau="3"] { --teinte: #6fb0e8; --duree: 1.3s; background: color-mix(in srgb, #3f77b6 24%, var(--tuile)); }
+#nuage { display: block; width: 100%; height: clamp(40px, 6.5vh, 80px); }
+.nuage { opacity: 0.4; transition: opacity 0.8s; }
+.nuage-1 { fill: #8a929b; }
+.nuage-2 { fill: #a3abb4; }
+.nuage-3 { fill: #6f767e; }
+.tuile-pluie:is([data-niveau="1"], [data-niveau="2"]) .nuage { opacity: 1; }
+.tuile-pluie[data-niveau="3"] .nuage { opacity: 1; filter: brightness(0.72); }
+.goutte-tombante { fill: var(--teinte); opacity: 0; }
+.goutte-tombante.visible { animation: tomber var(--duree) linear infinite; animation-delay: calc(var(--decalage) * var(--duree) * -1); }
+@keyframes tomber {
+    0% { transform: translateY(-8px); opacity: 0; }
+    20% { opacity: 1; }
+    100% { transform: translateY(36px); opacity: 0.15; }
+}
+.intensite { display: flex; justify-content: center; gap: 6px; margin: 2px 0; }
+.intensite span {
+    width: 11px;
+    height: 15px;
+    background: #3d3d37;
+    clip-path: polygon(50% 0, 100% 62%, 82% 90%, 50% 100%, 18% 90%, 0 62%);
+    transition: background 0.4s;
+}
+.intensite span.plein { background: var(--teinte); }
+.cumul { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--bordure); }
+.cumul p { display: grid; margin: 0; white-space: nowrap; }
+.eprouvette { position: relative; flex: none; width: 18px; height: 34px; overflow: hidden; border: 1px solid var(--texte-doux); border-radius: 3px 3px 9px 9px; }
+.eau {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(var(--remplissage) * 100%);
+    background: linear-gradient(#8fc6e0, #3f8ab6);
+    clip-path: polygon(0 4px, 25% 0, 50% 3px, 75% 0, 100% 4px, 100% 100%, 0 100%);
+    transition: height 0.8s;
+}
+
+/* ---------- Le vent ---------- */
+.tuile-vent { --duree: 4.5s; --rafale: 0; --rafale-max: 0; }
+.tuile-vent[data-niveau="0"] { --teinte: var(--texte-doux); }
+.tuile-vent[data-niveau="1"] { --teinte: #cfe6c0; --duree: 4.5s; }
+.tuile-vent[data-niveau="2"] { --teinte: #b3d98c; --duree: 3.4s; }
+.tuile-vent[data-niveau="3"] { --teinte: #f0dc72; --duree: 2.6s; }
+.tuile-vent[data-niveau="4"] { --teinte: #f08a35; --duree: 1.9s; }
+.tuile-vent[data-niveau="5"] { --teinte: #e5573c; --duree: 1.4s; }
+.vent-corps { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; }
+.vent-corps p { margin: 0; text-align: left; }
+#boussole { display: block; width: clamp(74px, 12vh, 128px); aspect-ratio: 1; }
+.secteur-0 { fill: #2a302b; }
+.secteur-1 { fill: #343b35; }
+.vent-sens { transition: transform 1s; }
+.vent-trait { stroke: var(--teinte); stroke-width: 2.2; stroke-linecap: round; opacity: 0; }
+.tuile-vent:is([data-niveau="1"], [data-niveau="2"], [data-niveau="3"], [data-niveau="4"], [data-niveau="5"]) .vent-trait {
+    animation: filer var(--duree) linear infinite;
+    animation-delay: calc(var(--decalage) * var(--duree) * -1);
+}
+.tuile-vent[data-niveau="1"] .vent-trait:nth-child(n+3) { display: none; }
+.tuile-vent[data-niveau="2"] .vent-trait:nth-child(n+4) { display: none; }
+@keyframes filer {
+    0% { transform: translateX(-50px); opacity: 0; }
+    25%, 70% { opacity: 0.65; }
+    100% { transform: translateX(50px); opacity: 0; }
+}
+.vent-aiguille { transition: transform 1s; }
+.tuile-vent:is([data-niveau="0"], [data-niveau="inconnu"]) .vent-aiguille { opacity: 0.35; }
+.aiguille-clair { fill: var(--texte); }
+.aiguille-ombre { fill: #b3ae9f; }
+.aiguille-queue { fill: #66635a; }
+.vent-axe { fill: var(--teinte); stroke: var(--fond); stroke-width: 1.5; }
+.rafales { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 3px 10px; margin: 8px 0 0; }
+.rafales dd { display: flex; align-items: center; gap: 8px; margin: 0; font-family: var(--mono); font-size: 0.75rem; white-space: nowrap; }
+.barre-rafale { display: block; width: calc(var(--rafale) * 55%); min-width: 3px; height: 7px; border-radius: 2px; background: var(--teinte); transition: width 0.8s; }
+.barre-rafale-max { width: calc(var(--rafale-max) * 55%); opacity: 0.6; }
+
+/* ========== Le panneau de démo (demo.js), seulement avec ?demo ========== */
+.demo {
+    position: fixed;
+    z-index: 20;
+    bottom: 10px;
+    left: 50%;
+    width: min(600px, calc(100vw - 20px));
+    max-height: 65dvh;
+    overflow: auto;
+    padding: 8px 12px;
+    border: 1px solid var(--dry);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--tuile) 95%, transparent);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    transform: translateX(-50%);
+}
+.demo-entete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.demo-entete p { margin: 0; color: var(--dry); }
+.demo button { padding: 3px 8px; border: 1px solid #4a4a44; border-radius: 4px; background: var(--fond); color: var(--texte); font: inherit; cursor: pointer; }
+.demo button:hover, .demo button:focus-visible { border-color: var(--dry); }
+.demo .demo-principal { background: var(--foret); }
+.demo-boutons { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.demo-curseurs { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 3px 16px; }
+.demo-ligne { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "lecture nom sortie" "lecture curseur curseur"; align-items: center; column-gap: 8px; }
+.demo-lecture { grid-area: lecture; }
+.demo-ligne span { grid-area: nom; }
+.demo-ligne output { grid-area: sortie; color: var(--dry); }
+.demo-ligne input { grid-area: curseur; width: 100%; margin: 0; accent-color: var(--dry); }
 
 .alerte {
-    margin: 0;
-    padding: 10px 12px;
+    margin: 10px 20px 0;
+    padding: 8px 12px;
     border-left: 3px solid var(--dry);
-    border-radius: 0;
     background: var(--tuile);
     font-size: 0.9rem;
 }
@@ -184,8 +341,6 @@ body {
     --fin: 0;
     --valeur: 0;
 }
-.jauge-large { height: 8px; border-radius: 4px; }
-
 .jauge-zone {
     position: absolute;
     top: 0;
@@ -207,15 +362,6 @@ body {
     transition: left 1s;
 }
 .jauge.sans-valeur .jauge-repere { display: none; }
-
-.jauge-graduation {
-    display: flex;
-    justify-content: space-between;
-    margin: 4px 0 0;
-    font-family: var(--mono);
-    font-size: 0.7rem;
-    color: var(--texte-doux);
-}
 
 /* ========== Les plants : une rangée de petites fiches sous l'île ========== */
 .fiches {
@@ -460,45 +606,68 @@ body {
 
 /* ========== Ordinateur : trois colonnes, sans défilement ========== */
 @media (min-width: 960px) {
-    .tableau { grid-template-columns: 200px minmax(0, 1fr) 260px; }
+    .tableau { grid-template-columns: 260px minmax(0, 1fr) 300px; }
     .planche-ile { flex: 1; min-height: 0; }
+    /* Sur un écran peu haut, la fin d'une colonne reste accessible */
+    .colonne { gap: 10px; overflow-y: auto; scrollbar-width: thin; }
+    .colonne-droite .tuile { padding-top: 10px; padding-bottom: 10px; }
+    .colonne-droite .tuile-titre { margin-top: -10px; margin-bottom: 6px; }
+    .duo { gap: 10px; }
+    /* Les six plants sur une seule rangée, le picto au-dessus du nom */
+    .fiches { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .fiche { flex-direction: column; justify-content: center; gap: 2px; padding: 6px 4px; text-align: center; }
+    .fiche-vignette { width: 38px; height: 40px; }
+    .colonne > * { flex-shrink: 0; }
+    .colonne-gauche .tuile { display: flex; flex: 1 0 auto; flex-direction: column; }
 }
 
 /* Si l'écran est assez haut, la page tient exactement dans la fenêtre : rien ne défile.
    Sur un écran plus bas, on laisse défiler plutôt que d'écraser l'île. */
 @media (min-width: 960px) and (min-height: 620px) {
-    body { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
-    .tableau { flex: 1; min-height: 0; }
+    body.dashboard { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+    .tableau { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
 }
 @media (min-width: 960px) and (max-height: 619px) {
     .planche-ile { min-height: 420px; }
 }
 
-/* ========== Téléphone : l'île seule, en plein écran ========== */
+/* ========== Téléphone : une seule colonne qui défile, le plus important d'abord ========== */
 @media (max-width: 959px) {
     :root { --hauteur-entete: 54px; }
-    body { height: 100dvh; overflow: hidden; }
-    .entete { padding: 0 14px; }
+    .entete { flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding: 8px 14px; }
     .entete h1 { font-size: 1.4rem; }
     .surtitre { display: none; }
+    .statut { order: 3; flex-basis: 100%; margin: 0; text-align: left; }
+    .alerte { margin: 10px 12px 0; }
 
-    .tableau { display: block; padding: 0; }
-    .colonne, .section-fiches { display: none; }
-    .planche-ile {
-        height: calc(100dvh - var(--hauteur-entete));
-        border: 0;
-        border-radius: 0;
-    }
+    .tableau { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px; }
+    /* Les colonnes s'effacent : leurs tuiles se rangent directement dans la page, dans cet ordre */
+    .colonne { display: contents; }
+    .centre { order: 1; }
+    .tuile-jauge { order: 2; }
+    .duo { order: 3; gap: 12px; }
+    .tuile-vent { order: 4; }
+    .tuile-semaine { order: 5; }
+    .tuile-temperature { order: 6; }
+
+    /* Une île assez petite pour que les mesures commencent dès le premier écran */
+    .planche-ile { height: clamp(400px, 52dvh, 480px); }
+    /* Plante ouverte : la planche grandit, sinon les cartes de la vue plante la cachent */
+    .planche-ile.en-focus { height: 600px; }
+    /* Un glissement vertical fait défiler la page, un glissement horizontal fait tourner l'île.
+       !important : OrbitControls écrit touch-action directement sur l'élément. */
+    #ile3d { touch-action: pan-y !important; }
     .legende { display: none; }
-
-    /* Seule exception : une alerte quand l'API ou la sonde lâche */
-    .colonne-droite:has(.alerte:not([hidden])) { display: block; }
-    .colonne-droite:has(.alerte:not([hidden])) > :not(.alerte) { display: none; }
-    .alerte:not([hidden]) { position: fixed; top: calc(var(--hauteur-entete) + 10px); left: 12px; right: 12px; z-index: 5; }
+    .fiches { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .fiche { flex-direction: column; gap: 2px; padding: 8px 4px; text-align: center; }
+    .graphe { flex: none; height: 180px; }
+    #jauge-arc { height: 160px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }
+    .goutte-tombante.visible { opacity: 1; }
+    .tuile-vent:not([data-niveau="0"], [data-niveau="inconnu"]) .vent-trait { opacity: 0.6; }
 }
 
 /* ========== Mode AR ========== */

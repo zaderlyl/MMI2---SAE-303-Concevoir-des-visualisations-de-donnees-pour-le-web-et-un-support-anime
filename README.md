@@ -70,3 +70,5 @@ Les fichiers graphiques (SVG, PNG, captures, maquettes) vont dans [assets/](asse
 ## Lancer le projet en local
 
 Aucune installation : ouvrir le dossier dans VS Code et lancer Live Server (port 5500). La caméra du mode AR ne s'ouvre qu'en HTTPS : pour tester sur téléphone, passer par web-mmi ou par un tunnel ngrok (`ngrok http 5500`), comme expliqué dans le tuto.
+
+Sans caméra ni téléphone : `ar.html?simulation` affiche le mode AR avec un tracker fixe. `index.html?demo` ouvre un panneau pour forcer et faire évoluer les mesures du dashboard (liste dans [l'architecture](docs/04-architecture-app.md)).

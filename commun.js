@@ -3,6 +3,7 @@
 // Réglages du groupe : ce sont les seules lignes à adapter
 const API = 'https://web-mmi2.iutbeziers.fr/~damien.marill/jardin-api';
 const MON_TRACKER = 't10-nord-est';
+const STATION_METEO = 'station-meteo-jardin1'; // la station météo du jardin, commune à tous les trackers
 const PACK = 'fake-pack'; // à remplacer par le vrai pack quand il sera annoncé
 // DÉVELOPPEMENT : le pack de test ne contient pas notre tracker. Ce marqueur du pack joue son rôle
 // (même île, mêmes mesures) pour tester l'AR en visant son image sur un écran.
@@ -13,19 +14,47 @@ const TRACKER_SIMULE = 'fake-1';
 const HUMIDITE_MAX = 30;
 const DELAI_RAFRAICHISSEMENT = 60 * 1000; // les sondes n'envoient pas plus souvent
 const AGE_MAX_MESURE = 60 * 60 * 1000; // au-delà d'une heure, la mesure est jugée ancienne
+const DELAI_MAX_API = 15 * 1000; // sans réponse après 15 s, on abandonne et on le dit
 
 const ETATS_CONNUS = ['ok', 'dry', 'wet', 'unknown'];
 
 async function lireApi(chemin) {
-    const reponse = await fetch(API + chemin);
+    // AbortSignal.timeout manque aux vieux téléphones : on lit alors sans limite plutôt que de planter
+    const signal = AbortSignal.timeout ? AbortSignal.timeout(DELAI_MAX_API) : undefined;
+    const reponse = await fetch(API + chemin, { signal });
     if (!reponse.ok) throw new Error(chemin + ' a répondu ' + reponse.status);
     const json = await reponse.json();
     return json.data;
 }
 
-// La fiche complète de chaque plant (dernières mesures, état du sol), en parallèle
-function lirePlants(plants) {
-    return Promise.all(plants.map((plant) => lireApi('/plants/' + plant.code)));
+// La fiche complète de chaque plant (dernières mesures, état du sol), en parallèle.
+// allSettled attend toutes les réponses : un plant en erreur n'emporte pas les autres.
+// Si aucun ne répond, c'est une panne : on lève l'erreur pour que la page appelante l'affiche.
+async function lirePlants(plants) {
+    const lectures = await Promise.allSettled(plants.map((plant) => lireApi('/plants/' + plant.code)));
+    if (plants.length > 0 && lectures.every((lecture) => lecture.status === 'rejected')) {
+        throw lectures[0].reason;
+    }
+    return lectures.map((lecture, i) => {
+        if (lecture.status === 'fulfilled') return lecture.value;
+        console.warn('Plant ' + plants[i].code + ' illisible :', lecture.reason.message);
+        return plantInjoignable(plants[i]);
+    });
+}
+
+// Un plant illisible reste affiché, sans mesure. Son nom et son espèce viennent de la liste du tracker.
+function plantInjoignable(plant) {
+    return {
+        ...plant,
+        latest: [],
+        soil_status: { state: 'unknown', min: null, max: null },
+        injoignable: true,
+    };
+}
+
+// Tous nos plants partagent la même sonde : le premier plant lu suffit pour les mesures du sol
+function plantDeReference(plants) {
+    return plants.find((plant) => !plant.injoignable) || null;
 }
 
 // La dernière mesure d'un capteur donné, ou null si le plant n'en a pas
@@ -60,6 +89,13 @@ function etatDuPlant(plant) {
     return ETATS_CONNUS.includes(etat) ? etat : 'unknown';
 }
 
+// L'état d'une humidité d'après la zone correcte, comme le calcule l'API. Zone inconnue : on ne signale rien.
+function etatSelonZone(humidite, zone) {
+    if (!zone || zone.min === null) return 'ok';
+    if (humidite < zone.min) return 'dry';
+    return humidite > zone.max ? 'wet' : 'ok';
+}
+
 // L'état du massif entier : un plant en souffrance suffit à le signaler
 function etatDuMassif(plants) {
     const etats = plants.map(etatDuPlant);
@@ -81,6 +117,10 @@ function composerVerdict(plants) {
     const phrases = [];
     if (nomsParEtat.dry.length) phrases.push(decrireGroupe(nomsParEtat.dry, 'a soif', 'ont soif'));
     if (nomsParEtat.wet.length) phrases.push(decrireGroupe(nomsParEtat.wet, 'a trop d\'eau', 'ont trop d\'eau'));
+    // On ne dit pas que tout le massif va bien si l'un des plants n'a pas de mesure
+    if (nomsParEtat.unknown.length) {
+        phrases.push(decrireGroupe(nomsParEtat.unknown, 'attend une mesure', 'attendent une mesure'));
+    }
     if (phrases.length === 0) return 'Tout le massif va bien';
     return phrases.join(' · ');
 }
@@ -167,7 +207,8 @@ function adoucir(t) {
 // la normale de leur facette. Résultat : des facettes nettes, le style low-poly.
 function calculerNormalesPlates(objet) {
     if (objet.geometry.getAttribute('normal')) return; // un modèle qui a déjà ses normales les garde
-    objet.geometry = objet.geometry.toNonIndexed();
+    // Un objet sans index a déjà ses propres sommets : l'appeler quand même remplit la console d'avertissements
+    if (objet.geometry.index) objet.geometry = objet.geometry.toNonIndexed();
     objet.geometry.computeVertexNormals();
 }
 

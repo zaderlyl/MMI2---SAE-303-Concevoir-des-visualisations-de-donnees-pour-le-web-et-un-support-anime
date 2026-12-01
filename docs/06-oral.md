@@ -26,11 +26,32 @@ Chacun montre un morceau de code qu'il a écrit et l'explique (0,5 pt).
 
 ## Questions probables à préparer
 
-- Pourquoi le low-poly, et comment l'avez-vous adapté au tracker monochrome ?
-- Comment l'app gère une sonde qui n'envoie rien, ou une API qui ne répond pas ?
-- Comment l'heure UTC de l'API devient l'heure de Paris ?
-- Pourquoi deux pages (dashboard et AR) plutôt qu'une ?
-- Comment l'app sait quel tracker est visé, et pourquoi elle ne confond pas les trackers ?
+Des repères à reformuler avec nos mots.
+
+**Pourquoi le low-poly, et comment l'avez-vous adapté au tracker monochrome ?**
+*À préparer ensemble. Les contraintes du tracker sont dans [la direction artistique](02-direction-artistique.md).*
+
+**Comment l'app gère une sonde qui n'envoie rien, ou une API qui ne répond pas ?**
+Une valeur absente devient un tiret (`formaterValeur`). Une mesure de plus d'une heure déclenche une alerte sur le dashboard. Les plants sont lus avec `Promise.allSettled` : un plant en erreur n'arrête pas les autres. Si tout échoue, on garde les dernières valeurs et on le dit. Une lecture sans réponse est abandonnée après 15 s.
+
+**Comment l'heure UTC de l'API devient l'heure de Paris ?**
+`new Date` lit la date UTC, puis `toLocaleTimeString` avec `timeZone: 'Europe/Paris'` l'affiche à l'heure de Paris, été comme hiver (`formaterHeure`).
+
+**Comment les dessins de la météo changent-ils ?**
+Le JavaScript traduit la valeur en niveau (`trouverPalier`) et l'écrit dans `data-niveau`. Le CSS choisit alors la couleur et l'animation. Le SVG n'est construit qu'une fois.
+
+**D'où vient la pluie du jour ?**
+La station donne un compteur. On additionne ses hausses depuis minuit, heure de Paris (`pluieDuJour`).
+
+**Pourquoi deux pages (dashboard et AR) plutôt qu'une ?**
+Le dashboard reste léger, A-Frame et la caméra ne se chargent qu'en AR, et le bouton retour du téléphone fonctionne naturellement.
+
+**Comment l'app sait quel tracker est visé, et pourquoi elle ne confond pas les trackers ?**
+Le pack donne la liste des trackers avec leur `target_index`. On crée une ancre par tracker, et MindAR prévient quand l'une est trouvée ou perdue. Après avoir attendu l'API, on vérifie que le tracker visé est toujours le même avant d'afficher.
+
+## Montrer une situation pendant la démo
+
+Le sol réel sera probablement « correct » et la météo calme. L'adresse `index.html?demo` ouvre un panneau : « Toute la séquence » fait évoluer tous les dessins. Dire au jury que ce sont des valeurs forcées. Liste complète dans [l'architecture](04-architecture-app.md).
 
 ## Avant de partir au jardin
 

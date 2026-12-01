@@ -1,104 +1,94 @@
-// Le dashboard : lit le tracker, remplit la planche et les fiches, puis recommence chaque minute
+// Le dashboard : lit le tracker, la météo et la semaine, remplit la page, puis recommence chaque minute
 
 const elements = {
     numero: document.querySelector('#numero'),
     zone: document.querySelector('#zone'),
     verdict: document.querySelector('#verdict'),
-    humidite: document.querySelector('#humidite'),
-    jaugeMassif: document.querySelector('#jauge-massif'),
+    jaugeArc: document.querySelector('#jauge-arc'),
+    etatSol: document.querySelector('#etat-sol'),
     zoneCommune: document.querySelector('#zone-commune'),
     temperature: document.querySelector('#temperature'),
+    humiditeSemaine: document.querySelector('#humidite-semaine'),
+    tendance: document.querySelector('#tendance'),
+    reservoirs: document.querySelector('#reservoirs'),
+    legendeZone: document.querySelector('#legende-zone'),
+    barres: document.querySelector('#barres'),
     heure: document.querySelector('#heure'),
     ageMesure: document.querySelector('#age-mesure'),
     alerte: document.querySelector('#alerte'),
     nombrePlants: document.querySelector('#nombre-plants'),
     fiches: document.querySelector('#fiches'),
     modeleFiche: document.querySelector('#modele-fiche'),
-    enCeMoment: document.querySelector('#en-ce-moment'),
-    graduations: document.querySelector('.graduations'),
-    aiguilleHeures: document.querySelector('#aiguille-heures'),
-    aiguilleMinutes: document.querySelector('#aiguille-minutes'),
 };
 
-// Ce que dit chaque plant dans « En ce moment… », selon l'état de son sol
-const PHRASES_ETAT = {
-    ok: 'va bien',
-    dry: 'a soif',
-    wet: 'a les pieds dans l\'eau',
-    unknown: 'attend une mesure',
-};
-
-// ---------- Démo : forcer une situation pour la montrer ----------
-// index.html?demo=froid, ?demo=sec, ?demo=froid,humide… Les vraies mesures sont lues, puis modifiées
-// avant l'affichage : tout le reste du code les traite comme de vraies données.
-//   froid    : sol à 2 °C, l'herbe de l'île se couvre de givre
-//   sec      : tous les plants ont soif (4 %)          humide  : tous ont trop d'eau (28 %)
-//   melange  : le 1er plant a soif, le 2e a trop d'eau, les autres vont bien
-//   inconnu  : la sonde n'a rien envoyé                 ancienne : dernière mesure il y a 2 h
-//   panne    : l'API ne répond pas
-const DEMO = (new URLSearchParams(location.search).get('demo') || '').split(',').filter(Boolean);
-
-function appliquerDemo(plants) {
-    if (DEMO.length === 0) return plants;
-    return plants.map((original, rang) => {
-        const plant = structuredClone(original); // on ne touche pas aux données lues
-        const regler = (capteur, valeur) => {
-            const mesure = trouverMesure(plant, capteur);
-            if (mesure) mesure.v = valeur;
-        };
-        const etat = (nouveau) => { plant.soil_status = { ...plant.soil_status, state: nouveau }; };
-
-        if (DEMO.includes('froid')) regler('soil_temperature', 2);
-        if (DEMO.includes('sec') || (DEMO.includes('melange') && rang === 0)) {
-            etat('dry');
-            regler('soil_moisture', 4);
-        }
-        if (DEMO.includes('humide') || (DEMO.includes('melange') && rang === 1)) {
-            etat('wet');
-            regler('soil_moisture', 28);
-        }
-        if (DEMO.includes('ancienne')) {
-            const ilYADeuxHeures = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
-            for (const mesure of plant.latest || []) mesure.t = ilYADeuxHeures;
-        }
-        if (DEMO.includes('inconnu')) {
-            plant.latest = [];
-            etat('unknown');
-        }
-        return plant;
-    });
-}
-
-let derniereMiseAJour = null; // heure du dernier affichage réussi
+let donnees = null; // la dernière lecture réussie : { tracker, plants, meteo, historique }
+let derniereMiseAJour = null; // l'heure de cette lecture
+let apiEnPanne = false;
 let lectureEnCours = false; // vrai pendant qu'on attend l'API
 
-async function afficherTableauDeBord() {
+async function actualiser() {
     // Si l'API met plus d'une minute à répondre, on n'empile pas une deuxième lecture par-dessus la première
     if (lectureEnCours) return;
     lectureEnCours = true;
-
-    // Le try ne protège que la lecture de l'API : c'est la seule panne qu'on sait expliquer à l'écran
-    let tracker;
-    let plants;
     try {
-        if (DEMO.includes('panne')) throw new Error('démo : API injoignable');
-        tracker = await lireApi('/ar/trackers/' + MON_TRACKER);
-        plants = appliquerDemo(await lirePlants(tracker.plants));
-    } catch (erreur) {
-        afficherPanne();
-        return;
+        await lireSol();
+        afficher(); // le sol d'abord : c'est l'information principale
+        if (!apiEnPanne) {
+            await lireComplements();
+            afficher();
+        }
     } finally {
-        lectureEnCours = false; // finally passe aussi après le return : la lecture suivante pourra partir
+        lectureEnCours = false;
     }
+}
 
-    // Les données sont là. Une erreur à partir d'ici serait un bug d'affichage, pas une panne d'API :
-    // on la laisse apparaître dans la console au lieu de la déguiser en « API injoignable ».
-    afficherEntete(tracker);
-    afficherMassif(plants);
-    afficherFiches(plants);
-    afficherEnCeMoment(plants);
-    actualiserZoom(plants);
-    derniereMiseAJour = new Date();
+async function lireSol() {
+    // Le try ne protège que la lecture de l'API : c'est la seule panne qu'on sait expliquer à l'écran.
+    // Une erreur d'affichage reste visible dans la console au lieu d'être déguisée en « API injoignable ».
+    try {
+        const tracker = await lireApi('/ar/trackers/' + MON_TRACKER);
+        const plants = await lirePlants(tracker.plants);
+        donnees = { ...donnees, tracker, plants };
+        derniereMiseAJour = new Date();
+        apiEnPanne = false;
+    } catch (erreur) {
+        console.warn('API injoignable :', erreur.message);
+        apiEnPanne = true;
+    }
+}
+
+// La météo et l'historique complètent le sol : leur panne ne le cache pas
+async function lireComplements() {
+    const avecSonde = donnees.tracker.plants.find((plant) => plant.device);
+    const [meteo, historique] = await Promise.allSettled([
+        lireMeteo(),
+        avecSonde ? lireHistorique(avecSonde.device.device_id) : Promise.reject(new Error('aucune sonde')),
+    ]);
+    for (const lecture of [meteo, historique]) {
+        if (lecture.status === 'rejected') console.warn('Complément illisible :', lecture.reason.message);
+    }
+    donnees.meteo = meteo.status === 'fulfilled' ? meteo.value : null;
+    donnees.historique = historique.status === 'fulfilled' ? historique.value : null;
+}
+
+// Redessine toute la page à partir de la dernière lecture (et de la démo, si elle est ouverte)
+function afficher() {
+    if (demo.situations.has('panne')) {
+        afficherPanne(false);
+        return;
+    }
+    if (!donnees) {
+        if (apiEnPanne) afficherPanne(false);
+        return;
+    }
+    const vue = appliquerDemo(construireVue(donnees));
+    afficherEntete(donnees.tracker);
+    afficherMassif(vue);
+    afficherSemaine(vue.semaine, calculerZoneCommune(vue.plants));
+    afficherMeteo(vue.meteo);
+    afficherFiches(vue.plants);
+    actualiserZoom(vue.plants);
+    if (apiEnPanne) afficherPanne(true);
 }
 
 // "T10 · Nord-est" devient un surtitre "T10" et un grand titre "Nord-est"
@@ -109,31 +99,38 @@ function afficherEntete(tracker) {
     document.title = 'Herbier connecté · ' + tracker.name;
 }
 
-function afficherMassif(plants) {
+// Le sol maintenant : le verdict, la jauge, la température et l'île
+function afficherMassif(vue) {
+    const { plants } = vue;
     const etat = etatDuMassif(plants);
     document.body.dataset.etat = etat;
     elements.verdict.textContent = composerVerdict(plants);
 
-    // Tous nos plants partagent la même sonde : le premier suffit pour les mesures du sol
-    const reference = plants[0];
+    const reference = plantDeReference(plants);
     const humidite = reference ? trouverMesure(reference, 'soil_moisture') : null;
     const temperature = reference ? trouverMesure(reference, 'soil_temperature') : null;
+    const zone = calculerZoneCommune(plants);
 
-    elements.humidite.textContent = formaterValeur(humidite, 0);
+    dessinerJaugeArc(elements.jaugeArc, humidite, zone);
+    elements.etatSol.textContent = LIBELLES_ETAT[etat];
+    elements.zoneCommune.textContent = zone ? 'Zone idéale ' + zone.min + ' à ' + zone.max + ' %' : '';
+    elements.humiditeSemaine.textContent = formaterValeur(humidite, 1);
     elements.temperature.textContent = formaterValeur(temperature, 1);
 
-    const zone = calculerZoneCommune(plants);
-    remplirJauge(elements.jaugeMassif, humidite ? humidite.v : null, zone);
-    elements.zoneCommune.textContent = zone
-        ? 'Tous les plants sont bien entre ' + zone.min + ' et ' + zone.max + ' %.'
-        : '';
-
-    afficherFraicheur(humidite);
+    afficherFraicheur(humidite, plants.filter((plant) => plant.injoignable), vue.meteo);
     dessinerVueIle(plants, {
         humidite: humidite ? humidite.v : null,
         temperature: temperature ? temperature.v : null,
         etat: etat,
     });
+}
+
+function afficherSemaine(semaine, zone) {
+    // semaine vaut undefined tant qu'on lit, null si la lecture a échoué : les graphiques disent lequel
+    dessinerReservoirs(elements.reservoirs, semaine && semaine.humidite, zone);
+    dessinerBarres(elements.barres, semaine && semaine.temperature);
+    elements.tendance.textContent = decrireTendance(semaine && semaine.humidite);
+    elements.legendeZone.textContent = zone ? 'Pointillés : zone ' + zone.min + ' à ' + zone.max + ' %' : '';
 }
 
 // La plage où toutes les espèces sont bien : le plus haut des minimums, le plus bas des maximums
@@ -146,19 +143,26 @@ function calculerZoneCommune(plants) {
     };
 }
 
-function afficherFraicheur(mesure) {
-    reglerHorloge(mesure && mesure.t ? mesure.t : null);
-    if (!mesure || !mesure.t) {
-        elements.heure.textContent = '—';
-        elements.ageMesure.textContent = 'dernière mesure';
-        definirAlerte('La sonde n\'a encore rien envoyé.');
-        return;
+// L'heure de la dernière mesure, et l'alerte quand quelque chose manque : la sonde, un plant ou la météo
+function afficherFraicheur(mesure, injoignables, meteo) {
+    const date = mesure && mesure.t ? mesure.t : null;
+    elements.heure.textContent = date ? formaterHeure(date) : '—';
+    elements.ageMesure.textContent = date ? '(' + formaterAge(date) + ')' : '';
+
+    const messages = [];
+    if (!date) messages.push('La sonde n\'a encore rien envoyé.');
+    else if (estAncienne(date)) {
+        messages.push('La sonde n\'a rien envoyé depuis ' + formaterHeure(date) + '. Les valeurs peuvent avoir changé.');
     }
-    elements.heure.textContent = formaterHeure(mesure.t);
-    elements.ageMesure.textContent = 'dernière mesure, ' + formaterAge(mesure.t);
-    definirAlerte(estAncienne(mesure.t)
-        ? 'La sonde n\'a rien envoyé depuis ' + formaterHeure(mesure.t) + '. Les valeurs peuvent avoir changé.'
-        : null);
+    if (injoignables.length) {
+        const noms = injoignables.map((plant) => plant.name).join(', ');
+        messages.push('Lecture impossible pour ' + noms + '. Nouvel essai dans une minute.');
+    }
+    if (meteo === null) messages.push('Météo indisponible pour le moment.');
+    else if (meteo && meteo.date && estAncienne(meteo.date)) {
+        messages.push('La station météo n\'a rien envoyé depuis ' + formaterHeure(meteo.date) + '.');
+    }
+    definirAlerte(messages.join(' '));
 }
 
 // "à l'instant", "il y a 4 min", "il y a 1 h 05" : recalculé à chaque rafraîchissement, donc chaque minute
@@ -171,8 +175,8 @@ function formaterAge(dateIso) {
 }
 
 // L'API ne répond pas : on le dit, et on garde les dernières valeurs si on en a
-function afficherPanne() {
-    if (derniereMiseAJour) {
+function afficherPanne(avecValeurs) {
+    if (avecValeurs) {
         definirAlerte('Connexion à l\'API perdue. Valeurs de ' + formaterHeure(derniereMiseAJour.toISOString())
             + ', nouvel essai dans une minute.');
         return;
@@ -180,57 +184,23 @@ function afficherPanne() {
     document.body.dataset.etat = 'unknown';
     elements.zone.textContent = 'Hors ligne';
     elements.verdict.textContent = 'Données indisponibles';
-    reglerHorloge(null); // pas d'heure à montrer : les aiguilles disparaissent
+    elements.heure.textContent = '—';
+    elements.ageMesure.textContent = '';
+    elements.etatSol.textContent = LIBELLES_ETAT.unknown;
+    elements.temperature.textContent = '—';
+    elements.humiditeSemaine.textContent = '—';
     definirAlerte('Impossible de joindre l\'API du jardin. Nouvel essai dans une minute.');
+    dessinerJaugeArc(elements.jaugeArc, null, null);
+    afficherSemaine(null, null);
+    afficherMeteo(null);
+    elements.fiches.replaceChildren();
+    actualiserZoom([]);
     dessinerVueIle([], { humidite: null, temperature: null, etat: 'unknown' });
 }
 
-// ---------- L'horloge : l'heure de Paris de la dernière mesure ----------
-
-// Les douze graduations du cadran, dessinées une seule fois
-function construireCadran() {
-    for (let i = 0; i < 12; i++) {
-        const graduation = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-        const grande = i % 3 === 0; // 12, 3, 6 et 9 plus marquées
-        graduation.setAttribute('x1', 50);
-        graduation.setAttribute('y1', 7);
-        graduation.setAttribute('x2', 50);
-        graduation.setAttribute('y2', grande ? 15 : 12);
-        graduation.setAttribute('stroke-width', grande ? 2.5 : 1.2);
-        graduation.setAttribute('transform', 'rotate(' + i * 30 + ' 50 50)');
-        elements.graduations.append(graduation);
-    }
-}
-
-// formaterHeure donne déjà l'heure de Paris ("12:08") : on la réutilise pour placer les aiguilles
-function reglerHorloge(dateIso) {
-    const visible = dateIso !== null;
-    elements.aiguilleHeures.style.visibility = visible ? '' : 'hidden';
-    elements.aiguilleMinutes.style.visibility = visible ? '' : 'hidden';
-    if (!visible) return;
-    const [heures, minutes] = formaterHeure(dateIso).split(':').map(Number);
-    // L'aiguille des heures avance aussi avec les minutes : à 12:30, elle est entre le 12 et le 1
-    const angleHeures = (heures % 12) * 30 + minutes * 0.5;
-    elements.aiguilleHeures.setAttribute('transform', 'rotate(' + angleHeures + ' 50 50)');
-    elements.aiguilleMinutes.setAttribute('transform', 'rotate(' + minutes * 6 + ' 50 50)');
-}
-
-// ---------- En ce moment… : une phrase par plant ----------
-
-function afficherEnCeMoment(plants) {
-    elements.enCeMoment.replaceChildren(...plants.map((plant) => {
-        const etat = etatDuPlant(plant);
-        const ligne = document.createElement('li');
-        const nom = document.createElement('em');
-        nom.textContent = plant.name;
-        ligne.dataset.etat = etat;
-        ligne.append(nom, ' ' + PHRASES_ETAT[etat]);
-        return ligne;
-    }));
-}
-
 function definirAlerte(message) {
-    elements.alerte.textContent = message || '';
+    // On n'écrit que si le texte change : un lecteur d'écran ne le répète pas à chaque redessin
+    if (elements.alerte.textContent !== message) elements.alerte.textContent = message;
     elements.alerte.hidden = !message;
 }
 
@@ -293,6 +263,10 @@ function numeroPlanche(index) {
     return String(index + 1).padStart(2, '0');
 }
 
-construireCadran();
-afficherTableauDeBord();
-setInterval(afficherTableauDeBord, DELAI_RAFRAICHISSEMENT);
+// Les cadres vides s'affichent tout de suite, avant la première réponse de l'API
+dessinerJaugeArc(elements.jaugeArc, null, null);
+afficherSemaine(undefined, null);
+installerPanneauDemo(afficher);
+window.addEventListener('resize', afficher); // les graphiques se recalent sur la nouvelle place
+actualiser();
+setInterval(actualiser, DELAI_RAFRAICHISSEMENT);

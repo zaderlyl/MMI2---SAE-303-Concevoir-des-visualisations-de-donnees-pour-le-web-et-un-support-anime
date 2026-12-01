@@ -227,10 +227,10 @@ function animerPlantes(maintenant) {
 // avec la teinte, l'inclinaison et les gouttes de son état. La nappe suit l'humidité de la sonde.
 function placerPlantes(plants) {
     if (!ileChargee || visible.tracker.slug !== MON_TRACKER) return; // l'île n'est que sur notre tracker
-    // Tous nos plants partagent la même sonde : le premier suffit pour l'humidité du sol (comme le dashboard)
-    const humidite = plants[0] ? trouverMesure(plants[0], 'soil_moisture') : null;
+    const reference = plantDeReference(plants); // la sonde est commune, comme sur le dashboard
+    const humidite = reference ? trouverMesure(reference, 'soil_moisture') : null;
     reglerNappe(nappe, humidite ? humidite.v : null);
-    const temperature = plants[0] ? trouverMesure(plants[0], 'soil_temperature') : null;
+    const temperature = reference ? trouverMesure(reference, 'soil_temperature') : null;
     reglerGivre(givre, temperature ? temperature.v : null);
     for (const objet of [...originaux.values(), ...copies.values()]) objet.visible = false;
     objetsParCode = new Map();
@@ -364,12 +364,15 @@ function marquerNoeudChoisi() {
 
 // Une vibration courte quand notre île apparaît : dehors, on sait que c'est détecté sans regarder.
 // Au plus une toutes les 3 s : un cadrage qui tremble perd et retrouve le tracker, il ne doit pas bourdonner.
-// navigator.vibrate n'existe pas sur iPhone, et Chrome l'ignore tant qu'on n'a pas touché la page.
+// navigator.vibrate n'existe pas sur iPhone. Chrome le bloque tant qu'on n'a pas touché la page, avec une erreur
+// dans la console : avant ce premier toucher, on ne l'appelle pas.
 const ECART_VIBRATIONS = 3000; // en ms
 let derniereVibration = 0;
 
 function vibrer() {
     if (!navigator.vibrate || Date.now() - derniereVibration < ECART_VIBRATIONS) return;
+    // userActivation manque aux vieux navigateurs : on essaie alors quand même
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     derniereVibration = Date.now();
     navigator.vibrate(40);
 }
