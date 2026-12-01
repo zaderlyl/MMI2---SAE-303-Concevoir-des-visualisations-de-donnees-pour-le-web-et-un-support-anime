@@ -4,7 +4,7 @@ const elements = {
     numero: document.querySelector('#numero'),
     zone: document.querySelector('#zone'),
     verdict: document.querySelector('#verdict'),
-    jaugeArc: document.querySelector('#jauge-arc'),
+    goutteSol: document.querySelector('#goutte-sol'),
     etatSol: document.querySelector('#etat-sol'),
     zoneCommune: document.querySelector('#zone-commune'),
     temperature: document.querySelector('#temperature'),
@@ -68,7 +68,9 @@ async function lireComplements() {
         if (lecture.status === 'rejected') console.warn('Complément illisible :', lecture.reason.message);
     }
     donnees.meteo = meteo.status === 'fulfilled' ? meteo.value : null;
-    donnees.historique = historique.status === 'fulfilled' ? historique.value : null;
+    // Historique illisible : on garde celui d'avant s'il y en a un, et on le signale (afficherFraicheur)
+    if (historique.status === 'fulfilled') donnees.historique = historique.value;
+    else donnees.historique = donnees.historique ? { ...donnees.historique, incomplet: true } : null;
 }
 
 // Redessine toute la page à partir de la dernière lecture (et de la démo, si elle est ouverte)
@@ -99,25 +101,27 @@ function afficherEntete(tracker) {
     document.title = 'Herbier connecté · ' + tracker.name;
 }
 
-// Le sol maintenant : le verdict, la jauge, la température et l'île
+// Le sol maintenant : le verdict, la goutte, la température et l'île
 function afficherMassif(vue) {
     const { plants } = vue;
     const etat = etatDuMassif(plants);
     document.body.dataset.etat = etat;
     elements.verdict.textContent = composerVerdict(plants);
+    // Rien à signaler quand tout va bien : la phrase n'apparaît que s'il y a un souci
+    elements.verdict.hidden = plants.length > 0 && plants.every((plant) => etatDuPlant(plant) === 'ok');
 
     const reference = plantDeReference(plants);
     const humidite = reference ? trouverMesure(reference, 'soil_moisture') : null;
     const temperature = reference ? trouverMesure(reference, 'soil_temperature') : null;
     const zone = calculerZoneCommune(plants);
 
-    dessinerJaugeArc(elements.jaugeArc, humidite, zone);
+    dessinerGoutte(elements.goutteSol, humidite, zone);
     elements.etatSol.textContent = LIBELLES_ETAT[etat];
     elements.zoneCommune.textContent = zone ? 'Zone idéale ' + zone.min + ' à ' + zone.max + ' %' : '';
     elements.humiditeSemaine.textContent = formaterValeur(humidite, 1);
     elements.temperature.textContent = formaterValeur(temperature, 1);
 
-    afficherFraicheur(humidite, plants.filter((plant) => plant.injoignable), vue.meteo);
+    afficherFraicheur(humidite, plants.filter((plant) => plant.injoignable), vue);
     dessinerVueIle(plants, {
         humidite: humidite ? humidite.v : null,
         temperature: temperature ? temperature.v : null,
@@ -144,7 +148,7 @@ function calculerZoneCommune(plants) {
 }
 
 // L'heure de la dernière mesure, et l'alerte quand quelque chose manque : la sonde, un plant ou la météo
-function afficherFraicheur(mesure, injoignables, meteo) {
+function afficherFraicheur(mesure, injoignables, { meteo, historiqueIncomplet }) {
     const date = mesure && mesure.t ? mesure.t : null;
     elements.heure.textContent = date ? formaterHeure(date) : '—';
     elements.ageMesure.textContent = date ? '(' + formaterAge(date) + ')' : '';
@@ -162,6 +166,7 @@ function afficherFraicheur(mesure, injoignables, meteo) {
     else if (meteo && meteo.date && estAncienne(meteo.date)) {
         messages.push('La station météo n\'a rien envoyé depuis ' + formaterHeure(meteo.date) + '.');
     }
+    if (historiqueIncomplet) messages.push('Historique incomplet pour le moment.');
     definirAlerte(messages.join(' '));
 }
 
@@ -184,13 +189,14 @@ function afficherPanne(avecValeurs) {
     document.body.dataset.etat = 'unknown';
     elements.zone.textContent = 'Hors ligne';
     elements.verdict.textContent = 'Données indisponibles';
+    elements.verdict.hidden = false;
     elements.heure.textContent = '—';
     elements.ageMesure.textContent = '';
     elements.etatSol.textContent = LIBELLES_ETAT.unknown;
     elements.temperature.textContent = '—';
     elements.humiditeSemaine.textContent = '—';
     definirAlerte('Impossible de joindre l\'API du jardin. Nouvel essai dans une minute.');
-    dessinerJaugeArc(elements.jaugeArc, null, null);
+    dessinerGoutte(elements.goutteSol, null, null);
     afficherSemaine(null, null);
     afficherMeteo(null);
     elements.fiches.replaceChildren();
@@ -264,7 +270,7 @@ function numeroPlanche(index) {
 }
 
 // Les cadres vides s'affichent tout de suite, avant la première réponse de l'API
-dessinerJaugeArc(elements.jaugeArc, null, null);
+dessinerGoutte(elements.goutteSol, null, null);
 afficherSemaine(undefined, null);
 installerPanneauDemo(afficher);
 window.addEventListener('resize', afficher); // les graphiques se recalent sur la nouvelle place

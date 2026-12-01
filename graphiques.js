@@ -1,4 +1,4 @@
-// Les graphiques du sol, dessinés en SVG : la jauge en arc, les réservoirs d'humidité et la température par jour.
+// Les graphiques du sol, dessinés en SVG : la goutte d'humidité, les réservoirs de la semaine et la température par jour.
 // creerElement vient de ile.js : il crée un élément SVG avec ses attributs.
 
 function limiter(valeur, min, max) {
@@ -31,53 +31,70 @@ function ajouterBulle(element, contenu) {
     element.append(bulle);
 }
 
-// ---------- La jauge en arc : une facette par pour cent, de 0 à HUMIDITE_MAX ----------
+// ---------- La goutte : elle se remplit avec l'humidité du sol, de 0 à HUMIDITE_MAX ----------
 
-const ARC = { x: 100, y: 100, exterieur: 94, interieur: 68, ecart: 0.9 };
+// Le contour de la goutte, en facettes, dans un viewBox de 150 × 150
+const CONTOUR_GOUTTE = [[62, 3], [84, 36], [102, 64], [112, 92], [108, 117], [92, 137],
+    [62, 147], [32, 137], [16, 117], [12, 92], [22, 64], [40, 36]];
+const GOUTTE = { centre: 62, haut: 3, bas: 147 };
 
-// Un point sur l'arc : angle en degrés, 180 à gauche, 0 à droite
-function pointSurArc(angle, rayon) {
-    const radians = angle * Math.PI / 180;
-    return [ARC.x + Math.cos(radians) * rayon, ARC.y - Math.sin(radians) * rayon];
+// La hauteur d'un niveau d'humidité dans la goutte
+function hauteurDansLaGoutte(humidite) {
+    return GOUTTE.bas - limiter(humidite / HUMIDITE_MAX, 0, 1) * (GOUTTE.bas - GOUTTE.haut);
 }
 
-function construireJaugeArc(svg) {
-    const pas = 180 / HUMIDITE_MAX;
-    for (let i = 0; i < HUMIDITE_MAX; i++) {
-        const debut = 180 - i * pas - ARC.ecart / 2;
-        const fin = 180 - (i + 1) * pas + ARC.ecart / 2;
-        const milieu = (debut + fin) / 2;
-        // Le bord extérieur est cassé au milieu : le relief low-poly
-        svg.append(creerPolygone([
-            pointSurArc(debut, ARC.exterieur - 2), pointSurArc(milieu, ARC.exterieur + 2),
-            pointSurArc(fin, ARC.exterieur - 2), pointSurArc(fin, ARC.interieur), pointSurArc(debut, ARC.interieur),
-        ], 'cran'));
-    }
-    const aiguille = creerElement('g', { class: 'jauge-aiguille' });
-    aiguille.append(creerPolygone([[2, 100], [34, 96.5], [34, 103.5]], ''));
-    svg.append(
-        aiguille,
-        texteSvg(ARC.x, 94, 'jauge-valeur', '—'),
-        texteSvg(18, 113, 'graphe-legende', '0 %'),
-        texteSvg(182, 113, 'graphe-legende', HUMIDITE_MAX + ' %'),
+function construireGoutte(svg) {
+    const decoupe = creerElement('clipPath', { id: 'decoupe-goutte' });
+    decoupe.append(creerPolygone(CONTOUR_GOUTTE, ''));
+
+    // L'eau est dessinée à la hauteur 0, puis descendue au bon niveau : le CSS anime ce déplacement
+    const eau = creerElement('g', { class: 'goutte-sol-eau' });
+    eau.append(
+        creerPolygone([[0, 3], [32, -3], [GOUTTE.centre, 2], [GOUTTE.centre, 160], [0, 160]], 'goutte-sol-clair'),
+        creerPolygone([[GOUTTE.centre, 2], [92, -3], [124, 3], [124, 160], [GOUTTE.centre, 160]], 'goutte-sol-ombre'),
+        creerPolygone([[GOUTTE.centre, 2], [32, 62], [GOUTTE.centre, 130]], 'goutte-sol-reflet'),
+    );
+    const interieur = creerElement('g', { 'clip-path': 'url(#decoupe-goutte)' });
+    // Le fond vide : une moitié claire, une moitié sombre
+    interieur.append(
+        creerElement('rect', { class: 'goutte-sol-fond-clair', x: 0, y: 0, width: GOUTTE.centre, height: 150 }),
+        creerElement('rect', { class: 'goutte-sol-fond-ombre', x: GOUTTE.centre, y: 0, width: 62, height: 150 }),
+        eau,
+    );
+    svg.replaceChildren(
+        decoupe,
+        interieur,
+        creerPolygone(CONTOUR_GOUTTE, 'goutte-sol-contour'),
+        creerElement('g', { class: 'goutte-sol-reperes' }),
+        texteSvg(GOUTTE.centre, 104, 'goutte-sol-valeur', '—'),
     );
 }
 
-function dessinerJaugeArc(svg, mesure, zone) {
-    if (!svg.querySelector('.cran')) construireJaugeArc(svg);
+function dessinerGoutte(svg, mesure, zone) {
+    if (!svg.querySelector('.goutte-sol-eau')) construireGoutte(svg);
     const valeur = mesure ? mesure.v : null;
 
-    svg.querySelectorAll('.cran').forEach((cran, i) => {
-        const centre = i + 0.5;
-        cran.classList.toggle('dans-zone', Boolean(zone) && centre >= zone.min && centre <= zone.max);
-        cran.classList.toggle('rempli', valeur !== null && centre <= valeur);
-    });
-    const aiguille = svg.querySelector('.jauge-aiguille');
-    aiguille.style.visibility = valeur === null ? 'hidden' : '';
-    if (valeur !== null) {
-        aiguille.style.transform = 'rotate(' + limiter(valeur / HUMIDITE_MAX, 0, 1) * 180 + 'deg)';
+    const eau = svg.querySelector('.goutte-sol-eau');
+    eau.style.visibility = valeur === null ? 'hidden' : '';
+    eau.style.transform = 'translateY(' + hauteurDansLaGoutte(valeur || 0) + 'px)';
+
+    // L'échelle à droite, et la zone idéale en pointillés en travers de la goutte
+    const reperes = [
+        texteSvg(135, 10, 'graphe-legende', HUMIDITE_MAX + ' %'),
+        texteSvg(135, GOUTTE.bas + 2, 'graphe-legende', '0 %'),
+    ];
+    for (const limite of zone ? [zone.min, zone.max] : []) {
+        const y = hauteurDansLaGoutte(limite);
+        reperes.push(
+            creerElement('line', { class: 'zone-limite', x1: 4, x2: 120, y1: y, y2: y }),
+            texteSvg(135, y + 3, 'graphe-legende goutte-sol-limite', limite + ' %'),
+        );
     }
-    svg.querySelector('.jauge-valeur').textContent = formaterValeur(mesure, 1);
+    svg.querySelector('.goutte-sol-reperes').replaceChildren(...reperes);
+
+    const texte = formaterValeur(mesure, 1);
+    svg.querySelector('.goutte-sol-valeur').textContent = texte;
+    svg.setAttribute('aria-label', 'Humidité du sol : ' + (valeur === null ? 'pas de mesure' : texte));
 }
 
 // ---------- L'humidité sur 7 jours : un réservoir par jour, rempli jusqu'au niveau moyen ----------
@@ -91,37 +108,42 @@ function hauteurDuGraphe(svg, minimum) {
     return hauteur;
 }
 
-function dessinerReservoirs(svg, points, zone) {
-    const releves = (points || []).filter((point) => point.v !== null);
+function dessinerReservoirs(svg, jours, zone) {
+    const releves = (jours || []).filter((jour) => jour.v !== null);
     const hauteur = hauteurDuGraphe(svg, 120);
     const base = hauteur - 18; // sous les réservoirs, la ligne des jours
     if (releves.length === 0) {
         svg.replaceChildren(texteSvg(110, hauteur / 2, 'graphe-legende',
-            points === undefined ? 'Lecture de l\'historique…' : 'Historique indisponible'));
+            jours === undefined ? 'Lecture de l\'historique…' : 'Historique indisponible'));
         return;
     }
-    const plafond = Math.max(HUMIDITE_MAX, ...releves.map((point) => point.v));
+    const plafond = Math.max(HUMIDITE_MAX, ...releves.map((jour) => jour.v));
     const y = (v) => base - limiter(v / plafond, 0, 1) * (base - RESERVOIRS.haut);
-    const colonne = RESERVOIRS.largeur / releves.length;
+    const colonne = RESERVOIRS.largeur / jours.length;
 
-    const reservoirs = releves.map((point, i) => {
+    const reservoirs = jours.map((jour, i) => {
         const centre = colonne * (i + 0.5);
         const [gauche, droite] = [centre - 10, centre + 10];
-        const niveau = y(point.v);
-        const classes = 'reservoir reservoir-' + etatSelonZone(point.v, zone)
-            + (i === releves.length - 1 ? ' aujourdhui' : '');
+        const connu = jour.v !== null; // un jour sans mesure garde son réservoir, vide
+        const classes = 'reservoir reservoir-' + (connu ? etatSelonZone(jour.v, zone) : 'unknown')
+            + (i === jours.length - 1 ? ' aujourdhui' : '');
         const groupe = creerElement('g', { class: classes });
-        groupe.append(
-            creerElement('rect', {
-                class: 'reservoir-fond', x: gauche, y: RESERVOIRS.haut, width: 20, height: base - RESERVOIRS.haut, rx: 3,
-            }),
+        groupe.append(creerElement('rect', {
+            class: 'reservoir-fond', x: gauche, y: RESERVOIRS.haut, width: 20, height: base - RESERVOIRS.haut, rx: 3,
+        }));
+        if (connu) {
             // La surface de l'eau est cassée en deux facettes, une claire et une sombre
-            creerPolygone([[gauche, niveau], [centre, niveau - 4], [centre, base], [gauche, base]], 'reservoir-clair'),
-            creerPolygone([[centre, niveau - 4], [droite, niveau], [droite, base], [centre, base]], 'reservoir-ombre'),
-            texteSvg(centre, 11, 'graphe-chiffre', enFrancais(point.v)),
-            texteSvg(centre, hauteur - 4, 'graphe-legende', initialeDuJour(point.t)),
+            const niveau = y(jour.v);
+            groupe.append(
+                creerPolygone([[gauche, niveau], [centre, niveau - 4], [centre, base], [gauche, base]], 'reservoir-clair'),
+                creerPolygone([[centre, niveau - 4], [droite, niveau], [droite, base], [centre, base]], 'reservoir-ombre'),
+            );
+        }
+        groupe.append(
+            texteSvg(centre, 11, 'graphe-chiffre', connu ? enFrancais(jour.v) : '—'),
+            texteSvg(centre, hauteur - 4, 'graphe-legende', initialeDuJour(jour.t)),
         );
-        ajouterBulle(groupe, nomDuJour(point.t) + ' : ' + enFrancais(point.v) + ' %');
+        ajouterBulle(groupe, nomDuJour(jour.t) + ' : ' + (connu ? enFrancais(jour.v) + ' %' : 'pas de mesure'));
         return groupe;
     });
 
@@ -133,13 +155,16 @@ function dessinerReservoirs(svg, points, zone) {
     svg.replaceChildren(...reservoirs, ...limites);
 }
 
-// "↓ 0,8 pt en 7 jours" : la différence entre le premier et le dernier jour
-function decrireTendance(points) {
-    const releves = (points || []).filter((point) => point.v !== null);
+// "↓ 0,8 pt en 7 jours" : la différence entre le premier et le dernier jour mesurés
+function decrireTendance(jours) {
+    const releves = (jours || []).filter((jour) => jour.v !== null);
     if (releves.length < 2) return '';
-    const ecart = releves[releves.length - 1].v - releves[0].v;
-    if (Math.abs(ecart) < 0.05) return 'stable sur ' + releves.length + ' jours';
-    return (ecart > 0 ? '↑ ' : '↓ ') + enFrancais(Math.abs(ecart)) + ' pt en ' + releves.length + ' jours';
+    const [premier, dernier] = [releves[0], releves[releves.length - 1]];
+    // La durée vient des dates : des jours sans mesure ne raccourcissent pas la période
+    const duree = Math.round((Date.parse(dernier.t) - Date.parse(premier.t)) / (24 * 60 * 60 * 1000)) + 1;
+    const ecart = dernier.v - premier.v;
+    if (Math.abs(ecart) < 0.05) return 'stable sur ' + duree + ' jours';
+    return (ecart > 0 ? '↑ ' : '↓ ') + enFrancais(Math.abs(ecart)) + ' pt en ' + duree + ' jours';
 }
 
 // ---------- La température par jour : une barre du minimum au maximum, un point à la moyenne ----------
@@ -155,7 +180,8 @@ function classeTemperature(degres) {
 }
 
 function dessinerBarres(svg, jours) {
-    const complets = (jours || []).filter((jour) => jour.min !== null && jour.moy !== null && jour.max !== null);
+    const estComplet = (jour) => jour.min !== null && jour.moy !== null && jour.max !== null;
+    const complets = (jours || []).filter(estComplet);
     const hauteur = hauteurDuGraphe(svg, 134);
     const base = hauteur - 30;
     if (complets.length === 0) {
@@ -166,21 +192,29 @@ function dessinerBarres(svg, jours) {
     const plancher = Math.min(...complets.map((jour) => jour.min)) - 1;
     const plafond = Math.max(...complets.map((jour) => jour.max)) + 1;
     const y = (v) => base - (v - plancher) / (plafond - plancher) * (base - BARRES.haut);
-    const colonne = BARRES.largeur / complets.length;
+    const colonne = BARRES.largeur / jours.length;
 
-    svg.replaceChildren(...complets.map((jour, i) => {
+    svg.replaceChildren(...jours.map((jour, i) => {
         const x = colonne * (i + 0.5);
-        const [haut, bas] = [y(jour.max), y(jour.min)];
-        const groupe = creerElement('g', { class: 'barre barre-' + classeTemperature(jour.moy) });
-        // Un cristal : pointu en haut et en bas, une face claire et une face sombre
+        const groupe = creerElement('g', { class: 'barre' });
         groupe.append(
             creerElement('line', { class: 'barre-guide', x1: x, x2: x, y1: 8, y2: hauteur - 22 }),
+            texteSvg(x, hauteur - 5, 'graphe-legende', initialeDuJour(jour.t)),
+        );
+        if (!estComplet(jour)) { // un jour sans mesure garde sa colonne, avec un tiret
+            groupe.append(texteSvg(x, (BARRES.haut + base) / 2, 'graphe-chiffre', '—'));
+            ajouterBulle(groupe, nomDuJour(jour.t) + ' : pas de mesure');
+            return groupe;
+        }
+        const [haut, bas] = [y(jour.max), y(jour.min)];
+        groupe.classList.add('barre-' + classeTemperature(jour.moy));
+        // Un cristal : pointu en haut et en bas, une face claire et une face sombre
+        groupe.append(
             creerPolygone([[x, haut - 5], [x - 6, haut + 1], [x - 6, bas - 1], [x, bas + 5]], 'barre-clair'),
             creerPolygone([[x, haut - 5], [x + 6, haut + 1], [x + 6, bas - 1], [x, bas + 5]], 'barre-ombre'),
             creerElement('circle', { class: 'barre-moyenne', cx: x, cy: y(jour.moy), r: 3 }),
             texteSvg(x, haut - 9, 'graphe-chiffre', Math.round(jour.max) + '°'),
             texteSvg(x, bas + 15, 'graphe-chiffre graphe-chiffre-doux', Math.round(jour.min) + '°'),
-            texteSvg(x, hauteur - 5, 'graphe-legende', initialeDuJour(jour.t)),
         );
         ajouterBulle(groupe, nomDuJour(jour.t) + ' : de ' + enFrancais(jour.min) + ' à ' + enFrancais(jour.max)
             + ' °C, moyenne ' + enFrancais(jour.moy) + ' °C');

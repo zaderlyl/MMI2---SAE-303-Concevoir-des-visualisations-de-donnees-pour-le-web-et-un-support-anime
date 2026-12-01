@@ -32,6 +32,7 @@ async function lireMeteo() {
 async function lireSerie(appareil, grandeur, depuis, intervalle, agregat) {
     const serie = await lireApi('/devices/' + appareil + '/measurements?metric=' + grandeur
         + '&from=' + depuis + '&interval=' + intervalle + '&agg=' + agregat);
+    if (!Array.isArray(serie.points)) throw new Error(grandeur + ' : réponse sans points');
     return serie.points;
 }
 
@@ -46,52 +47,97 @@ function debutDuJourAParis() {
     return new Date(maintenant.getTime() - ecoule).toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
-let historiqueLu = null; // { date, donnees } : la dernière lecture réussie
+const UN_JOUR = 24 * 60 * 60 * 1000;
+
+// Les 7 derniers jours (en UTC, comme les points de l'API) : un jour sans mesure garde sa place
+function septDerniersJours() {
+    const aujourdhui = Date.parse(new Date().toISOString().slice(0, 10));
+    return Array.from({ length: 7 }, (_, i) => new Date(aujourdhui - (6 - i) * UN_JOUR).toISOString().slice(0, 10)
+        + 'T00:00:00Z');
+}
+
+// La valeur d'une série pour un jour donné, ou null si la série manque ou n'a rien ce jour-là
+function valeurDuJour(serie, jour) {
+    const point = serie && serie.find((candidat) => candidat.t.slice(0, 10) === jour.slice(0, 10));
+    return point ? point.v : null;
+}
+
+const dernieresSeries = {}; // la dernière lecture réussie de chaque série
+let historiqueLu = null; // { date, jour, donnees } : la dernière lecture complète
 
 async function lireHistorique(sonde) {
-    if (historiqueLu && Date.now() - historiqueLu.date < DELAI_HISTORIQUE) return historiqueLu.donnees;
-
     const minuit = debutDuJourAParis();
-    const [humidite, minimums, moyennes, maximums, pluie, rafales] = await Promise.all([
-        lireSerie(sonde, 'soil_moisture', '-7d', '1d', 'mean'),
-        lireSerie(sonde, 'soil_temperature', '-7d', '1d', 'min'),
-        lireSerie(sonde, 'soil_temperature', '-7d', '1d', 'mean'),
-        lireSerie(sonde, 'soil_temperature', '-7d', '1d', 'max'),
-        lireSerie(STATION_METEO, 'rain_accumulation', minuit, '15m', 'min'),
-        lireSerie(STATION_METEO, 'peak_wind_gust', minuit, '1h', 'max'),
-    ]);
+    // Au changement de jour, on relit sans attendre : le cumul et les rafales repartent de zéro
+    if (historiqueLu && historiqueLu.jour === minuit && Date.now() - historiqueLu.date < DELAI_HISTORIQUE) {
+        return historiqueLu.donnees;
+    }
 
-    // Les trois séries de température sont réunies jour par jour
-    const valeurDuJour = (serie, jour) => {
-        const point = serie.find((candidat) => candidat.t === jour);
-        return point ? point.v : null;
+    const demandes = {
+        humidite: [sonde, 'soil_moisture', '-7d', '1d', 'mean'],
+        minimums: [sonde, 'soil_temperature', '-7d', '1d', 'min'],
+        moyennes: [sonde, 'soil_temperature', '-7d', '1d', 'mean'],
+        maximums: [sonde, 'soil_temperature', '-7d', '1d', 'max'],
+        pluie: [STATION_METEO, 'rain_accumulation', minuit, '15m', 'min'],
+        rafales: [STATION_METEO, 'peak_wind_gust', minuit, '1h', 'max'],
     };
-    const temperature = moyennes.map((point) => ({
-        t: point.t,
-        min: valeurDuJour(minimums, point.t),
-        moy: point.v,
-        max: valeurDuJour(maximums, point.t),
-    }));
+    // allSettled : une série en échec n'emporte pas les autres, elle garde sa dernière lecture
+    const series = Object.keys(demandes);
+    const lectures = await Promise.allSettled(series.map((nom) => lireSerie(...demandes[nom])));
+    let echecs = 0;
+    lectures.forEach((lecture, i) => {
+        if (lecture.status === 'fulfilled') {
+            dernieresSeries[series[i]] = lecture.value;
+            return;
+        }
+        echecs++;
+        console.warn('Série ' + series[i] + ' illisible :', lecture.reason.message);
+    });
+    if (echecs === series.length) throw new Error('historique illisible');
 
-    // "-7d" rend 8 points (le premier jour est incomplet) : on garde les 7 derniers
-    const donnees = { humidite: humidite.slice(-7), temperature: temperature.slice(-7), pluie, rafales };
-    historiqueLu = { date: Date.now(), donnees };
+    const { humidite, minimums, moyennes, maximums, pluie, rafales } = dernieresSeries;
+    const jours = septDerniersJours();
+    const donnees = {
+        humidite: humidite ? jours.map((t) => ({ t, v: valeurDuJour(humidite, t) })) : null,
+        // Les trois séries de température sont réunies jour par jour
+        temperature: moyennes ? jours.map((t) => ({
+            t,
+            min: valeurDuJour(minimums, t),
+            moy: valeurDuJour(moyennes, t),
+            max: valeurDuJour(maximums, t),
+        })) : null,
+        pluie: pluie || [],
+        rafales: rafales || [],
+        incomplet: echecs > 0,
+    };
+    // Une lecture incomplète n'est pas mise en cache : on réessaie dans une minute
+    if (echecs === 0) historiqueLu = { date: Date.now(), jour: minuit, donnees };
     return donnees;
 }
 
-// La pluie tombée depuis minuit : la somme des hausses du compteur (une remise à zéro ne compte pas)
+function estDuJour(dateIso) {
+    return Boolean(dateIso) && Date.parse(dateIso) >= Date.parse(debutDuJourAParis());
+}
+
+// La pluie tombée depuis minuit : la somme des hausses du compteur (une remise à zéro ne compte pas).
+// null quand on n'a pas deux relevés du jour : afficher « 0 mm » annoncerait un temps sec sans le savoir.
 function pluieDuJour(historique, meteo) {
-    if (!historique || !meteo || meteo.compteurPluie === null) return null;
-    const releves = [...historique.pluie.map((point) => point.v), meteo.compteurPluie].filter((v) => v !== null);
+    if (!historique) return null;
+    const releves = historique.pluie.filter((point) => estDuJour(point.t) && point.v !== null).map((point) => point.v);
+    if (releves.length === 0) return null;
+    if (meteo && meteo.compteurPluie !== null && estDuJour(meteo.date)) releves.push(meteo.compteurPluie);
+    if (releves.length < 2) return null;
     let total = 0;
     for (let i = 1; i < releves.length; i++) total += Math.max(0, releves[i] - releves[i - 1]);
     return total;
 }
 
+// La plus forte rafale d'aujourd'hui : une station muette depuis la veille ne compte pas
 function rafaleMaxDuJour(historique, meteo) {
     if (!historique) return null;
-    const vitesses = historique.rafales.filter((point) => point.v !== null).map((point) => point.v * KMH_PAR_MS);
-    if (meteo && meteo.rafale !== null) vitesses.push(meteo.rafale);
+    const vitesses = historique.rafales
+        .filter((point) => estDuJour(point.t) && point.v !== null)
+        .map((point) => point.v * KMH_PAR_MS);
+    if (meteo && meteo.rafale !== null && estDuJour(meteo.date)) vitesses.push(meteo.rafale);
     return vitesses.length ? Math.max(...vitesses) : null;
 }
 
@@ -106,5 +152,6 @@ function construireVue(donnees) {
             rafaleMax: rafaleMaxDuJour(historique, meteo),
         },
         semaine: historique && { humidite: historique.humidite, temperature: historique.temperature },
+        historiqueIncomplet: historique === null || Boolean(historique && historique.incomplet),
     };
 }

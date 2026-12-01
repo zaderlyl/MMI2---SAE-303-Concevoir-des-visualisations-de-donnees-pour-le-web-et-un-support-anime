@@ -62,11 +62,13 @@ Rendu du soir déposé : oui / non (heure)
 - (Lino) Modes de démo du dashboard, givre sur l'île quand le sol est froid
 - (Lino) Console sans avertissement venant de notre code au chargement
 - Maquette v3 du tableau de bord sur Figma (compléter : qui)
-- (Lino) Dashboard v3 : jauge en arc, humidité et températures sur 7 jours, météo en graphique (UV, pluie, vent)
+- (Lino) Dashboard v3 : humidité et températures sur 7 jours, météo en graphique (UV, pluie, vent)
 - (Lino) Version téléphone qui défile, avec toutes les mesures
 - (Lino) Panneau de démo pour faire évoluer chaque grandeur
 - (Lino) Téléphone : l'île d'abord, les mesures en dessous
 - (Lino) Moins d'animations, courbe d'humidité remplacée par un réservoir par jour
+- (Lino) Jauge en arc remplacée par une goutte qui se remplit ; le verdict n'apparaît qu'en cas de souci
+- (Lino) Après relecture : cumul de pluie, historique partiel et jours sans mesure corrigés, icône du mode AR
 - (Lino) Un plant illisible n'arrête plus le dashboard, abandon d'une lecture après 15 s
 
 ### Décisions

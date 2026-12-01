@@ -163,16 +163,30 @@ body {
 .barre-ombre { fill: color-mix(in srgb, var(--teinte) 68%, #000); }
 .barre-moyenne { fill: var(--fond); stroke: var(--texte); stroke-width: 1.5; }
 
-/* ========== La jauge en arc ========== */
-#jauge-arc { display: block; width: 100%; height: clamp(80px, 13vh, 140px); }
-.cran { fill: #34342f; transition: fill 0.35s; }
-.cran.dans-zone { fill: #3f5e45; }
-.cran.rempli { fill: color-mix(in srgb, var(--accent) 55%, #2b2b27); }
-.cran.rempli.dans-zone { fill: var(--accent); }
-.jauge-aiguille { fill: var(--texte); transform-origin: 100px 100px; transition: transform 1s; }
-.jauge-valeur { fill: var(--texte); font-family: var(--serif); font-size: 27px; font-weight: 700; }
-.etat-sol { margin: 2px 0 0; text-align: center; font-weight: 700; color: var(--accent); }
-.tuile-jauge .etiquette { text-align: center; }
+/* ========== La goutte d'humidité (graphiques.js) ========== */
+.sol-corps { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; }
+/* La goutte prend la place que laisse la hauteur de l'écran à la colonne */
+#goutte-sol { display: block; height: clamp(104px, calc(40vh - 160px), 175px); aspect-ratio: 1; }
+.goutte-sol-fond-clair { fill: #35352f; }
+.goutte-sol-fond-ombre { fill: #2a2a26; }
+.goutte-sol-eau { transition: transform 1s; }
+.goutte-sol-clair { fill: var(--accent); }
+.goutte-sol-ombre { fill: color-mix(in srgb, var(--accent) 66%, #000); }
+.goutte-sol-reflet { fill: color-mix(in srgb, var(--accent) 80%, #fff); opacity: 0.5; }
+.goutte-sol-contour { fill: none; stroke: color-mix(in srgb, var(--accent) 70%, var(--tuile)); stroke-width: 1.5; stroke-linejoin: round; }
+.goutte-sol-limite { fill: var(--texte); }
+/* Un liseré sombre autour du chiffre : il reste lisible sur l'eau comme sur le fond */
+.goutte-sol-valeur {
+    fill: var(--texte);
+    font-family: var(--serif);
+    font-size: 23px;
+    font-weight: 700;
+    paint-order: stroke;
+    stroke: rgba(0, 0, 0, 0.6);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+}
+.etat-sol { margin: 0 0 4px; font-size: 1.15rem; font-weight: 700; color: var(--accent); }
 
 /* ========== La météo (widgets-meteo.js) : data-niveau choisit la teinte et le mouvement ========== */
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
@@ -661,7 +675,7 @@ body {
     .fiches { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .fiche { flex-direction: column; gap: 2px; padding: 8px 4px; text-align: center; }
     .graphe { flex: none; height: 180px; }
-    #jauge-arc { height: 160px; }
+    #goutte-sol { height: 190px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

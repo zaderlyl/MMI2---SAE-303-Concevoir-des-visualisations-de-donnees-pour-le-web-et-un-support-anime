@@ -12,7 +12,7 @@ On est partis de la structure du [tuto MindAR](https://cours.marill.dev/tuto-min
 | `commun.js`    | Code partagé : réglages, lecture de l'API, formats, états du sol, cartes de plante, réactions du modèle 3D |
 | `dashboard.js` | Lit les données, remplit le dashboard et le rafraîchit chaque minute |
 | `meteo.js`     | Lit la station météo et l'historique sur 7 jours |
-| `graphiques.js` | Jauge en arc, réservoirs d'humidité et température par jour (SVG) |
+| `graphiques.js` | Goutte d'humidité, réservoirs de la semaine et température par jour (SVG) |
 | `widgets-meteo.js` | Soleil (UV), pluie et boussole du vent (SVG) |
 | `demo.js`      | Panneau de démo : forcer et faire évoluer les valeurs |
 | `ile.js`       | L'île dessinée en SVG : la vue de secours, affichée tant que la 3D n'est pas là |
@@ -31,7 +31,7 @@ Pourquoi deux pages plutôt qu'une : le dashboard reste rapide, A-Frame et la ca
 
 1. `dashboard.js` demande à l'API la liste des plants du tracker (`MON_TRACKER`).
 2. `lirePlants` (`commun.js`) lit la fiche de chaque plant, en parallèle.
-3. L'état de chaque sol (`ok`, `dry`, `wet`, `unknown`) donne le verdict, les couleurs et les jauges.
+3. L'état de chaque sol (`ok`, `dry`, `wet`, `unknown`) donne le verdict (affiché seulement en cas de souci), les couleurs et la goutte.
 4. La vue active de l'île (SVG ou 3D) reçoit les mêmes données et les dessine.
 5. La météo et l'historique sont lus ensuite : leur panne ne cache pas le sol.
 6. Une minute plus tard, on recommence. L'historique, qui bouge lentement, n'est relu que toutes les 10 minutes.
@@ -94,7 +94,9 @@ Nos 6 plants partagent la sonde `capteur-jardin-sol3` : ils ont tous les mêmes 
 | Pas de réponse après 15 s | La lecture est abandonnée, nouvel essai à la minute suivante |
 | La sonde n'a rien envoyé | Un tiret à la place de la valeur |
 | Mesure de plus d'une heure | Alerte sur le dashboard (pas encore en AR) |
-| Station météo ou historique illisible | Le sol reste affiché, les cadres concernés le disent |
+| Station météo ou historique illisible | Le sol reste affiché, une alerte le dit. Les séries déjà lues sont gardées |
+| Un jour sans mesure dans la semaine | Sa colonne reste, avec un tiret |
+| Pas deux relevés de pluie aujourd'hui | Un tiret, pas « 0 mm » |
 | Caméra refusée | Message qui demande de l'autoriser, en HTTPS |
 
 ## Modes de développement

@@ -112,7 +112,7 @@ function appliquerDemo(vue) {
         humidite: courber(vue.semaine.humidite, ['v'], demo.valeurs.humidite, 'v'),
         temperature: courber(vue.semaine.temperature, ['min', 'moy', 'max'], demo.valeurs.temperature, 'moy'),
     };
-    return { plants: vue.plants.map(modifierPlant), meteo: modifierMeteo(vue.meteo), semaine };
+    return { ...vue, plants: vue.plants.map(modifierPlant), meteo: modifierMeteo(vue.meteo), semaine };
 }
 
 // ---------- Le panneau ----------
