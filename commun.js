@@ -4,11 +4,10 @@
 const API = 'https://web-mmi2.iutbeziers.fr/~damien.marill/jardin-api';
 const MON_TRACKER = 't10-nord-est';
 const STATION_METEO = 'station-meteo-jardin1'; // la station météo du jardin, commune à tous les trackers
-const PACK = 'fake-pack'; // à remplacer par le vrai pack quand il sera annoncé
-// DÉVELOPPEMENT : le pack de test ne contient pas notre tracker. Ce marqueur du pack joue son rôle
-// (même île, mêmes mesures) pour tester l'AR en visant son image sur un écran.
-// À mettre à null quand le vrai pack sera annoncé.
-const TRACKER_SIMULE = 'fake-1';
+const PACK = 'jardin'; // le pack commun des trackers T01 à T10 (un seul .mind pour tout le jardin)
+// DÉVELOPPEMENT : avec le pack de test 'fake-pack', qui ne contient pas notre tracker, mettre ici
+// 'fake-1' : ce marqueur joue alors son rôle (même île, mêmes mesures). null avec le vrai pack.
+const TRACKER_SIMULE = null;
 
 // Échelle des jauges d'humidité : les zones des espèces montent jusqu'à 25 %
 const HUMIDITE_MAX = 30;
