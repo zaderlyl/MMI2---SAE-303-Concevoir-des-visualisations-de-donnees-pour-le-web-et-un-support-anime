@@ -7,7 +7,7 @@ Semaine du lundi 30 novembre au vendredi 4 décembre 2026.
 ## Le groupe
 
 - Lino VOLLE
-- Joquim DA COSTA
+- Joachim DA COSTA
 - Lilian CORNET
 
 ## Notre tracker
