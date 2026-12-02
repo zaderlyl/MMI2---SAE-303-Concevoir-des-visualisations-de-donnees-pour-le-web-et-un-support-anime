@@ -71,6 +71,12 @@ let manifeste = {}; // classe de l'espèce ("scabieuse") → fichiers .glb de se
 const chargements = new Set(); // les fichiers de variantes déjà demandés : on ne les charge qu'une fois
 let matiereGravure = null; // la matière commune à l'île et aux plantes, réutilisée pour les variantes
 let derniereVue = null; // { plants, mesures } du dernier dessin : on redessine quand une variante arrive
+// La vue « Jardin » (dashboard.js, ?zone=jardin) : les dix zones, chacune sur sa propre île
+const ECART_ILES = 1.25; // l'écart entre deux îles voisines, en largeurs d'île
+let modeJardin = false;
+let jardin = null; // { groupe, socles : "T04" → { groupe, sol, nappe, objets } }, construit au premier passage
+let sphereJardin = null; // la sphère qui englobe les dix îles, pour le cadrage
+let etiquettesJardin = null; // "T04" → l'étiquette HTML sous son île
 let objetsParCode = new Map(); // code du plant → son objet 3D
 let zonesTactiles = []; // les boîtes invisibles que le rayon du toucher interroge
 let codeCadre = null; // la plante cadrée, ou null pour le massif
@@ -400,6 +406,14 @@ function installerRendu() {
     installerRotation();
     canvas.addEventListener('pointermove', changerCurseur);
     canvas.addEventListener('pointerleave', () => montrerSurvol(null));
+    // Vue Jardin : toucher une île (pas une plante) ouvre sa zone (changerDeZone, dashboard.js)
+    canvas.addEventListener('click', (evenement) => {
+        if (plantePointee(evenement)) return; // une plante : zoom.js s'en occupe
+        const numero = ileSous(evenement);
+        if (!numero || !derniereVue) return;
+        const plant = derniereVue.plants.find((p) => p.tracker && p.tracker.slug.slice(0, 3).toUpperCase() === numero);
+        if (plant) changerDeZone(plant.tracker.slug, true);
+    });
     infoSurvol = document.createElement('p');
     infoSurvol.className = 'info-survol';
     infoSurvol.hidden = true;
@@ -466,6 +480,7 @@ function rendreImage(maintenant) {
         mettreEnAvant(objet, code === codeSurvole && code !== codeCadre, mouvement);
     }
     placerInfoSurvol();
+    if (jardin) placerEtiquettesJardin();
 
     renderer.render(scene, camera);
 }
@@ -486,25 +501,177 @@ function dessiner(plants, mesures) {
     derniereVue = { plants, mesures };
     chargerVariantes(plants); // en tâche de fond : chaque variante arrivée redessine l'île
     canvas.dataset.etat = mesures.etat;
-    colorerIle(mesures);
-    reglerNappe(nappe, mesures.humidite);
+    colorerIle(mesures); // les îles du jardin partagent la géométrie de celle-ci : même herbe pour toutes
     reglerGivre(givre, mesures.temperature);
 
     for (const objet of [...originaux.values(), ...copies.values()]) objet.visible = false;
     objetsParCode = new Map();
     zonesTactiles = [];
 
-    for (const { plant, objet } of associerPlants(plants)) {
-        const etat = etatDuPlant(plant);
-        objet.visible = true;
-        colorerPlante(objet, etat, PALETTE);
-        objet.userData.inclinaisonVoulue = etat === 'dry' ? INCLINAISON_SECHE : 0;
-        objet.userData.gouttes.visible = etat === 'wet';
-        objet.userData.zone.userData.code = plant.code;
-        objet.userData.nom = plant.name; // pour l'étiquette de survol
-        objet.userData.etat = etat;
-        objetsParCode.set(plant.code, objet);
-        zonesTactiles.push(objet.userData.zone);
+    const changeDeVue = Boolean(mesures.jardin) !== modeJardin;
+    modeJardin = Boolean(mesures.jardin);
+    ile.parent.visible = !modeJardin;
+    if (jardin) jardin.groupe.visible = modeJardin;
+
+    if (modeJardin) {
+        dessinerJardin(plants);
+    } else {
+        reglerNappe(nappe, mesures.humidite);
+        for (const { plant, objet } of associerPlants(plants)) montrerPlant(plant, objet);
+    }
+    // Passer d'une zone au jardin (ou l'inverse) change ce qu'il faut voir : la caméra recadre
+    if (changeDeVue && !codeCadre) animerCamera(cadreDuMassif());
+}
+
+// Un plant sur son île : visible, avec la teinte, l'inclinaison et les gouttes de son état
+function montrerPlant(plant, objet) {
+    const etat = etatDuPlant(plant);
+    objet.visible = true;
+    colorerPlante(objet, etat, PALETTE);
+    objet.userData.inclinaisonVoulue = etat === 'dry' ? INCLINAISON_SECHE : 0;
+    objet.userData.gouttes.visible = etat === 'wet';
+    objet.userData.zone.userData.code = plant.code;
+    objet.userData.nom = plant.name; // pour l'étiquette de survol
+    objet.userData.etat = etat;
+    objetsParCode.set(plant.code, objet);
+    zonesTactiles.push(objet.userData.zone);
+}
+
+// ---------- La vue « Jardin » : dix îles, une par zone, rangées comme le bac ----------
+
+// Le bac a deux rangées de cinq zones : sud (T01 à T05) devant, nord (T06 à T10) derrière, d'ouest en est.
+// Chaque île est une copie de celle du modèle (sol, nappe, contour) : sa géométrie est partagée, rien à charger.
+function construireJardin() {
+    const base = ile.parent; // le groupe du modèle : l'île, sa nappe et ses plantes
+    const largeurIle = new THREE.Box3().setFromObject(ile).getSize(new THREE.Vector3()).x;
+    const ecart = largeurIle * ECART_ILES;
+    const groupe = new THREE.Group();
+    base.parent.add(groupe);
+    const socles = new Map();
+    for (let numero = 1; numero <= 10; numero++) {
+        const socle = new THREE.Group();
+        socle.position.copy(base.position);
+        socle.quaternion.copy(base.quaternion);
+        socle.scale.copy(base.scale);
+        const colonne = (numero - 1) % 5; // 0 à l'ouest, 4 à l'est
+        const nord = numero > 5;
+        socle.position.x += (colonne - 2) * ecart;
+        socle.position.z += (nord ? -0.5 : 0.5) * ecart;
+        const sol = ile.clone(); // ses arêtes et son contour suivent : ce sont ses enfants
+        // Sa propre géométrie, pour que son herbe prenne l'état de sa zone et pas celui du jardin entier.
+        // clone() recopie userData en JSON : on remet le tableau des couleurs d'origine tel quel.
+        sol.geometry = ile.geometry.clone();
+        sol.userData = { couleursOrigine: ile.userData.couleursOrigine };
+        socle.add(sol);
+        const eau = nappe ? nappe.clone() : null;
+        if (eau) socle.add(eau);
+        const numeroTexte = 'T' + String(numero).padStart(2, '0');
+        sol.userData.zoneJardin = numeroTexte; // le rayon du toucher retrouve la zone d'après l'île touchée
+        groupe.add(socle);
+        socles.set(numeroTexte, { groupe: socle, sol, nappe: eau, objets: new Map() });
+    }
+    groupe.visible = false;
+    jardin = { groupe, socles };
+    const boite = new THREE.Box3().setFromObject(groupe);
+    sphereJardin = boite.getBoundingSphere(new THREE.Sphere());
+}
+
+function dessinerJardin(plants) {
+    if (!jardin) construireJardin();
+    jardin.groupe.visible = true;
+    for (const socle of jardin.socles.values()) {
+        for (const objet of socle.objets.values()) objet.visible = false;
+    }
+
+    // Les plants rangés par zone, d'après leur tracker ("t04-sud-centre-est" → "T04")
+    const parZone = new Map();
+    for (const plant of plants) {
+        const numero = plant.tracker ? plant.tracker.slug.slice(0, 3).toUpperCase() : null;
+        if (!jardin.socles.has(numero)) continue;
+        if (!parZone.has(numero)) parZone.set(numero, []);
+        parZone.get(numero).push(plant);
+    }
+
+    for (const [numero, plantsZone] of parZone) {
+        const socle = jardin.socles.get(numero);
+        const exemplairesPris = new Map();
+        const associations = plantsZone.map((plant) => {
+            const { nom, varie } = formeDuPlant(plant);
+            const rang = exemplairesPris.get(nom) || 0;
+            exemplairesPris.set(nom, rang + 1);
+            return { plant, objet: exemplaireDuSocle(socle, nom, rang, varie) };
+        });
+        placerSurIle(associations.map(({ objet }) => objet));
+        for (const { plant, objet } of associations) montrerPlant(plant, objet);
+        // L'herbe de chaque île prend l'état de sa zone, sa nappe suit la sonde de sa zone
+        const reference = plantDeReference(plantsZone);
+        const humidite = reference ? trouverMesure(reference, 'soil_moisture') : null;
+        const temperature = reference ? trouverMesure(reference, 'soil_temperature') : null;
+        colorerSol(socle.sol, etatDuMassif(plantsZone), temperature ? temperature.v : null);
+        if (socle.nappe) reglerNappe(socle.nappe, humidite ? humidite.v : null);
+    }
+}
+
+// La plante d'un plant sur une île du jardin : chaque île a les siennes, puisqu'une espèce peut pousser
+// dans plusieurs zones à la fois. Même règle que exemplaire() pour savoir laquelle et où la poser.
+function exemplaireDuSocle(socle, nom, rang, varie) {
+    const cle = nom + '#' + rang;
+    if (socle.objets.has(cle)) return socle.objets.get(cle);
+    let source = originaux.get(nom);
+    let garderPlace = rang === 0;
+    if (rang > 0 && nom !== NOM_GENERIQUE && !varie && originaux.has(nom + '-' + (rang + 1))) {
+        source = originaux.get(nom + '-' + (rang + 1)); // le deuxième Ciste de Lilian, à sa place
+        garderPlace = true;
+    }
+    const objet = dupliquer(source, garderPlace);
+    if (!garderPlace || objet.userData.placeModele === undefined) {
+        objet.scale.setScalar(source.userData.echelleBase * (rang > 0 ? ECHELLE_COPIE : 1));
+        objet.userData.echelleBase = objet.scale.x;
+        objet.rotation.y = 1.3 + rang; // tournée : deux exemplaires voisins ne se ressemblent pas trait pour trait
+    }
+    socle.groupe.add(objet);
+    socle.objets.set(cle, objet);
+    return objet;
+}
+
+// Toucher une île (hors plante) en vue Jardin ouvre sa zone. La plante, elle, s'ouvre comme d'habitude (zoom.js).
+function ileSous(evenement) {
+    if (!modeJardin || !jardin || evenement.target !== canvas) return null;
+    if (departPointeur && Math.hypot(evenement.clientX - departPointeur.x, evenement.clientY - departPointeur.y) > SEUIL_GLISSER) {
+        return null; // la fin d'une rotation n'est pas un toucher
+    }
+    const rect = canvas.getBoundingClientRect();
+    pointeur.set(
+        ((evenement.clientX - rect.left) / rect.width) * 2 - 1,
+        -((evenement.clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    rayon.setFromCamera(pointeur, camera);
+    const sols = [...jardin.socles.values()].map((socle) => socle.sol);
+    const touche = rayon.intersectObjects(sols, false)[0];
+    return touche ? touche.object.userData.zoneJardin : null;
+}
+
+// Le numéro de chaque zone flotte au-dessus de son île, en HTML (net à toutes les tailles)
+function placerEtiquettesJardin() {
+    if (!etiquettesJardin) {
+        etiquettesJardin = new Map();
+        for (const numero of jardin.socles.keys()) {
+            const etiquette = document.createElement('p');
+            etiquette.className = 'etiquette-ile';
+            etiquette.textContent = numero;
+            canvas.after(etiquette);
+            etiquettesJardin.set(numero, etiquette);
+        }
+    }
+    for (const [numero, etiquette] of etiquettesJardin) {
+        etiquette.hidden = !modeJardin;
+        if (!modeJardin) continue;
+        const { sol } = jardin.socles.get(numero);
+        // Sous la pointe de l'île : l'étiquette ne cache aucune plante
+        const pointe = new THREE.Vector3(0, sol.geometry.boundingBox.min.y, 0);
+        const point = sol.localToWorld(pointe).project(camera);
+        etiquette.style.left = ((point.x + 1) / 2 * canvas.clientWidth) + 'px';
+        etiquette.style.top = ((1 - point.y) / 2 * canvas.clientHeight) + 'px';
     }
 }
 
@@ -561,7 +728,9 @@ function placerSurIle(objets) {
             continue;
         }
         const [x, z] = place;
-        objet.position.set(x, hauteurDuSol(x, z, objet.parent), z);
+        // La hauteur se mesure sur l'île du modèle : chaque île du jardin en est une copie, posée dans
+        // un repère identique, donc la hauteur locale est la même pour toutes
+        objet.position.set(x, hauteurDuSol(x, z, ile.parent), z);
     }
 }
 
@@ -578,23 +747,30 @@ function copieDe(nom, rang) {
     if (copies.has(cle)) return copies.get(cle);
 
     const original = originaux.get(nom);
+    const copie = dupliquer(original, false);
+    copie.scale.setScalar(ECHELLE_COPIE);
+    copie.userData.echelleBase = ECHELLE_COPIE;
+    copie.rotation.y = 1.3 + copies.size; // tournée : on ne voit pas tout de suite que c'est la même plante
+    original.parent.add(copie);
+    copies.set(cle, copie);
+    return copie;
+}
+
+// Une plante indépendante de l'original : sa propre géométrie (donc ses propres couleurs d'état),
+// sa zone tactile et ses gouttes. garderPlace : elle reprend la place de l'original dans le modèle.
+function dupliquer(original, garderPlace) {
     const copie = original.clone(); // les enfants (zone, gouttes, contour) sont copiés aussi
-    copie.geometry = original.geometry.clone(); // sa propre géométrie, pour avoir ses propres couleurs
+    copie.geometry = original.geometry.clone();
     copie.userData = {
         ...original.userData,
         zone: copie.getObjectByName('zone'),
         gouttes: copie.getObjectByName('gouttes'),
         inclinaisonVoulue: 0,
         grossissement: 0,
-        placeModele: undefined, // une copie n'a pas de place dans le modèle : placerSurIle lui en donne une
+        // sans place dans le modèle, placerSurIle lui en donne une libre
+        placeModele: garderPlace ? original.userData.placeModele : undefined,
     };
     copie.userData.zone.userData = {};
-
-    copie.scale.setScalar(ECHELLE_COPIE);
-    copie.userData.echelleBase = ECHELLE_COPIE;
-    copie.rotation.y = 1.3 + copies.size; // tournée : on ne voit pas tout de suite que c'est la même plante
-    original.parent.add(copie);
-    copies.set(cle, copie);
     return copie;
 }
 
@@ -610,24 +786,39 @@ function hauteurDuSol(x, z, parent) {
 
 // L'herbe prend la couleur de l'état du massif (variables --herbe-2 de style.css), le givre la blanchit sous 5 °C
 function colorerIle(mesures) {
-    const couleurHerbe = new THREE.Color(getComputedStyle(canvas).getPropertyValue('--herbe-2').trim());
-    const froid = mesures.temperature !== null && mesures.temperature < SEUIL_GIVRE;
-    recolorer(ile, new THREE.Color(), (couleur, i) => {
-        if (mesures.etat === 'unknown') {
+    colorerSol(ile, mesures.etat, mesures.temperature);
+}
+
+// Le même coloriage pour n'importe quelle île : celle du modèle, ou une île du jardin selon l'état de sa zone
+function colorerSol(sol, etat, temperature) {
+    const couleurHerbe = couleurHerbePour(etat);
+    const froid = temperature !== null && temperature < SEUIL_GIVRE;
+    recolorer(sol, new THREE.Color(), (couleur, i) => {
+        if (etat === 'unknown') {
             griser(couleur, 0.8); // sans données, toute l'île passe au gris
             return;
         }
         if (!herbe[i]) return;
         // Même quand tout va bien : le vert de Lilian est ramené vers celui de la page
-        couleur.lerp(couleurHerbe, mesures.etat === 'ok' ? 0.55 : 0.7);
+        couleur.lerp(couleurHerbe, etat === 'ok' ? 0.55 : 0.7);
         if (froid) couleur.lerp(COULEUR_GIVRE, 0.5);
     });
+}
+
+// Le vert d'herbe d'un état, lu dans style.css (#ile3d[data-etat=…]) : on pose l'état le temps de la lecture
+function couleurHerbePour(etat) {
+    const avant = canvas.dataset.etat;
+    canvas.dataset.etat = etat;
+    const couleur = new THREE.Color(getComputedStyle(canvas).getPropertyValue('--herbe-2').trim());
+    canvas.dataset.etat = avant;
+    return couleur;
 }
 
 // ---------- Le zoom : la caméra glisse vers la plante ----------
 
 function cadreDuMassif() {
-    return cadreAutourDe(sphereMassif.center, sphereMassif.radius * MARGE_MASSIF);
+    const sphere = modeJardin && sphereJardin ? sphereJardin : sphereMassif;
+    return cadreAutourDe(sphere.center, sphere.radius * MARGE_MASSIF);
 }
 
 function cadreDeLaPlante(code) {

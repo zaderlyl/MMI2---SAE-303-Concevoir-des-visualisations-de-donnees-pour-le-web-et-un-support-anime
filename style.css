@@ -91,6 +91,13 @@ body {
 .zones a:hover { border-color: var(--foret); color: var(--texte); }
 .zones a[aria-current='page'] { border-color: var(--foret); background: var(--foret); color: var(--texte); font-weight: 700; }
 
+/* Changer de zone (dashboard.js) : l'île et les fiches s'effacent en glissant pendant la lecture,
+   puis reviennent avec la nouvelle zone. Sans mouvement si le téléphone le demande (bloc reduced-motion). */
+#scene canvas, #scene #ile, .section-fiches { transition: opacity 0.35s, transform 0.35s; }
+.change-de-zone #scene canvas,
+.change-de-zone #scene #ile,
+.change-de-zone .section-fiches { opacity: 0.25; transform: translateX(-24px); }
+
 /* L'information principale : une phrase, précédée d'un point de la couleur de l'état du massif */
 .statut { margin-left: auto; text-align: right; }
 .verdict { margin: 0; font-size: 1.2rem; font-weight: 700; line-height: 1.2; }
@@ -469,6 +476,21 @@ body {
 .info-survol[data-etat="dry"] { --couleur-etat: var(--dry); }
 .info-survol[data-etat="wet"] { --couleur-etat: var(--wet); }
 .info-survol[hidden] { display: none; }
+
+/* Vue Jardin : le numéro de la zone sous chaque île (scene3d.js), centré sur sa pointe */
+.etiquette-ile {
+    position: absolute;
+    margin: 0;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--tuile);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--texte-doux);
+    pointer-events: none;
+    transform: translate(-50%, 4px);
+}
+.etiquette-ile[hidden] { display: none; }
 .en-focus .legende { opacity: 0; }
 
 /* ---------- L'île SVG (solution de secours) ---------- */
@@ -650,6 +672,9 @@ body {
     .duo { gap: 10px; }
     /* Les six plants sur une seule rangée, le picto au-dessus du nom */
     .fiches { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    /* Vue Jardin : 43 fiches. Sans plafond, elles prendraient toute la hauteur et l'île tomberait à zéro.
+       Au-delà, elles défilent dans leur bande ; une zone (6 fiches, une rangée) n'atteint jamais ce plafond. */
+    .section-fiches { max-height: 38%; overflow-y: auto; scrollbar-width: thin; }
     .fiche { flex-direction: column; justify-content: center; gap: 2px; padding: 6px 4px; text-align: center; }
     .fiche-vignette { width: 38px; height: 40px; }
     .colonne > * { flex-shrink: 0; }
