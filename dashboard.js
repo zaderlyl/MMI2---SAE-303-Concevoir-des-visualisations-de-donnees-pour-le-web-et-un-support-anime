@@ -12,7 +12,10 @@ const elements = {
     tendance: document.querySelector('#tendance'),
     relief: document.querySelector('#relief'),
     legendeSemaine: document.querySelector('#legende-semaine'),
-    barres: document.querySelector('#barres'),
+    tempPoint: document.querySelector('#temp-point'),
+    tempMinSemaine: document.querySelector('#temp-min-semaine'),
+    tempMaxSemaine: document.querySelector('#temp-max-semaine'),
+    tempVerdict: document.querySelector('#temp-verdict'),
     heure: document.querySelector('#heure'),
     ageMesure: document.querySelector('#age-mesure'),
     alerte: document.querySelector('#alerte'),
@@ -132,6 +135,8 @@ function afficherMassif(vue) {
     elements.zoneCommune.textContent = zone ? 'Zone idéale ' + zone.min + ' à ' + zone.max + '\u00a0%' : '';
     elements.humiditeSemaine.textContent = formaterValeur(humidite, 1);
     elements.temperature.textContent = formaterValeur(temperature, 1);
+    radarEtat.actuelle = temperature ? temperature.v : null;
+    majTemperature();
 
     afficherFraicheur(humidite, plants.filter((plant) => plant.injoignable), vue);
     dessinerVueIle(plants, {
@@ -141,10 +146,25 @@ function afficherMassif(vue) {
     });
 }
 
+// Le radar a besoin de deux lectures : la semaine et la mesure du moment. Il se redessine quand l'une des deux arrive.
+const radarEtat = { jours: undefined, actuelle: null };
+
+function majTemperature() {
+    const situation = situerTemperature(radarEtat.jours, radarEtat.actuelle);
+    elements.tempPoint.hidden = !situation;
+    elements.tempVerdict.dataset.situation = situation ? situation.classe : '';
+    elements.tempVerdict.textContent = situation ? situation.verdict
+        : radarEtat.jours === undefined ? 'Lecture de l\'historique…' : 'Pas de comparaison possible';
+    elements.tempMinSemaine.textContent = situation ? enFrancais(situation.min) + '°' : '—';
+    elements.tempMaxSemaine.textContent = situation ? enFrancais(situation.max) + '°' : '—';
+    if (situation) elements.tempPoint.style.left = situation.position * 100 + '%';
+}
+
 function afficherSemaine(semaine, zone) {
     // semaine vaut undefined tant qu'on lit, null si la lecture a échoué : les graphiques disent lequel
     elements.legendeSemaine.textContent = dessinerRelief(elements.relief, semaine && semaine.humidite, zone);
-    dessinerBarres(elements.barres, semaine && semaine.temperature);
+    radarEtat.jours = semaine && semaine.temperature;
+    majTemperature();
     elements.tendance.textContent = decrireTendance(semaine && semaine.humidite);
 }
 

@@ -50,8 +50,12 @@
             <section class="tuile tuile-temperature">
                 <h2 class="tuile-titre terre"><img class="picto-titre" src="assets/low-poly/picto-temperature.svg" alt="">Température du sol</h2>
                 <p class="grand-chiffre" id="temperature">—</p>
-                <p class="etiquette">min · moyenne · max par jour</p>
-                <svg id="barres" class="graphe" viewBox="0 0 220 134" role="img" aria-label="Température du sol : minimum, moyenne et maximum de chaque jour sur 7 jours"></svg>
+                <p class="etiquette"><span class="temp-cle"></span>maintenant</p>
+                <div class="jauge-temp" role="img" aria-labelledby="temp-verdict">
+                    <span class="jauge-piste"><span class="jauge-point" id="temp-point"></span></span>
+                    <span class="jauge-bouts"><span id="temp-min-semaine">—</span><span id="temp-max-semaine">—</span></span>
+                </div>
+                <p class="temp-verdict" id="temp-verdict">—</p>
             </section>
         </div>
 

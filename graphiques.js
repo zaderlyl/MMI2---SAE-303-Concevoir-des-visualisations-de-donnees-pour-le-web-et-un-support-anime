@@ -1,4 +1,4 @@
-// Les graphiques du sol, dessinés en SVG : la goutte d'humidité, le relief de la semaine et la température par jour.
+// Les graphiques du sol, dessinés en SVG : la goutte d'humidité, le relief de la semaine et la température en radar.
 // creerElement vient de ile.js : il crée un élément SVG avec ses attributs.
 
 function limiter(valeur, min, max) {
@@ -198,57 +198,114 @@ function decrireTendance(jours) {
     return (ecart > 0 ? '↑ ' : '↓ ') + enFrancais(Math.abs(ecart)) + ' pt en ' + duree + ' jours';
 }
 
-// ---------- La température par jour : une barre du minimum au maximum, un point à la moyenne ----------
+// ---------- La température en radar : un secteur par jour, une aire pour le maximum, une pour le minimum ----------
+// Toucher (ou survoler, ou atteindre au clavier) un jour le sélectionne : surChoix(jour) met le texte à jour.
+// Par défaut le jour choisi est aujourd'hui, le dernier de la liste.
 
-const BARRES = { haut: 20, largeur: 220 };
+const RADAR = { centre: 110, rayon: 86 };
 
-function classeTemperature(degres) {
-    if (degres < 5) return 'gel';
-    if (degres < 12) return 'frais';
-    if (degres < 20) return 'doux';
-    if (degres < 28) return 'chaud';
-    return 'brulant';
+function dessinerRadar(svg, jours, actuelle, surChoix) {
+    const estComplet = (jour) => jour.min !== null && jour.max !== null;
+    const complets = (jours || []).filter(estComplet);
+    svg.setAttribute('viewBox', '0 0 220 220');
+    if (complets.length === 0) {
+        svg.replaceChildren(texteSvg(110, 110, 'graphe-legende',
+            jours === undefined ? 'Lecture de l\'historique…' : 'Historique indisponible'));
+        surChoix(null);
+        return '';
+    }
+    // Échelle resserrée, au degré près : le centre vaut le plancher, le bord le plafond.
+    // La mesure du moment en fait partie : elle ne sort jamais du dessin.
+    const valeurs = actuelle === null || actuelle === undefined ? [] : [actuelle];
+    const plancher = Math.floor(Math.min(...complets.map((jour) => jour.min), ...valeurs) - 1);
+    const plafond = Math.ceil(Math.max(...complets.map((jour) => jour.max), ...valeurs) + 1);
+    const { centre, rayon } = RADAR;
+    const nombre = jours.length;
+    const point = (i, valeur) => {
+        const angle = -Math.PI / 2 + 2 * Math.PI * i / nombre;
+        const r = rayon * limiter((valeur - plancher) / (plafond - plancher), 0, 1);
+        return [centre + r * Math.cos(angle), centre + r * Math.sin(angle)];
+    };
+    const enfants = [];
+
+    // La toile : trois anneaux discrets (l'échelle est écrite sous le dessin)
+    [1 / 3, 2 / 3, 1].forEach((part) => {
+        enfants.push(creerPolygone(jours.map((_, i) => point(i, plafond * part + plancher * (1 - part))), 'radar-anneau'));
+    });
+
+    // Une aire par série : le minimum se pose sur le maximum
+    const serie = (cle, classe) => {
+        const sommets = jours.map((jour, i) => (estComplet(jour) ? point(i, jour[cle]) : [centre, centre]));
+        enfants.push(creerPolygone(sommets, 'radar-aire ' + classe));
+        return sommets;
+    };
+    const sommetsMax = serie('max', 'radar-max');
+    const sommetsMin = serie('min', 'radar-min');
+
+    // Maintenant : un repère sur l'axe d'aujourd'hui, à la température du moment
+    if (valeurs.length > 0) {
+        const [x, y] = point(nombre - 1, actuelle);
+        const repere = creerElement('g', { class: 'radar-actuel' });
+        repere.append(
+            creerElement('circle', { class: 'radar-actuel-halo', cx: x, cy: y, r: 9 }),
+            creerElement('circle', { class: 'radar-actuel-point', cx: x, cy: y, r: 4.5 }),
+        );
+        ajouterBulle(repere, 'Maintenant : ' + enFrancais(actuelle) + ' °C');
+        enfants.push(repere);
+    }
+
+    // Un groupe par jour : le secteur (large zone à toucher), l'axe, le nom, les deux points
+    const groupes = [];
+    const choisir = (i) => {
+        groupes.forEach((groupe, k) => groupe.classList.toggle('choisi', k === i));
+        surChoix(jours[i], i === nombre - 1);
+    };
+    jours.forEach((jour, i) => {
+        const aujourdhui = i === nombre - 1;
+        const description = nomDuJour(jour.t) + (estComplet(jour)
+            ? ' : de ' + enFrancais(jour.min) + ' à ' + enFrancais(jour.max) + ' °C' : ' : pas de mesure');
+        const groupe = creerElement('g', {
+            class: 'radar-jour' + (aujourdhui ? ' aujourdhui' : ''),
+            tabindex: 0, role: 'button', 'aria-label': description,
+        });
+        const [ex, ey] = point(i, plafond);
+        const [lx, ly] = point(i, plafond + (plafond - plancher) * 0.14);
+        const nom = new Date(jour.t).toLocaleDateString('fr-FR', { weekday: 'short', timeZone: 'UTC' }).replace('.', '');
+        groupe.append(
+            creerPolygone([[centre, centre], point(i - 0.5, plafond), point(i, plafond), point(i + 0.5, plafond)], 'radar-secteur'),
+            creerElement('line', { class: 'radar-axe', x1: centre, y1: centre, x2: ex, y2: ey }),
+            creerElement('rect', { class: 'radar-pastille', x: lx - 16, y: ly - 8, width: 32, height: 16, rx: 4 }),
+            texteSvg(lx, ly + 3.5, 'radar-nom', aujourdhui ? 'auj.' : nom),
+        );
+        if (estComplet(jour)) {
+            groupe.append(
+                creerElement('circle', { class: 'radar-point radar-max-point', cx: sommetsMax[i][0], cy: sommetsMax[i][1], r: 3.2 }),
+                creerElement('circle', { class: 'radar-point radar-min-point', cx: sommetsMin[i][0], cy: sommetsMin[i][1], r: 3.2 }),
+            );
+        }
+        groupe.addEventListener('pointerenter', () => choisir(i));
+        groupe.addEventListener('focus', () => choisir(i));
+        groupe.addEventListener('click', () => choisir(i));
+        groupes.push(groupe);
+        enfants.push(groupe);
+    });
+    svg.replaceChildren(...enfants);
+    choisir(nombre - 1);
+    return 'Échelle zoomée : ' + plancher + ' à ' + plafond + ' °C';
 }
 
-function dessinerBarres(svg, jours) {
-    const estComplet = (jour) => jour.min !== null && jour.moy !== null && jour.max !== null;
-    const complets = (jours || []).filter(estComplet);
-    const hauteur = hauteurDuGraphe(svg, 134);
-    const base = hauteur - 30;
-    if (complets.length === 0) {
-        svg.replaceChildren(texteSvg(110, hauteur / 2, 'graphe-legende',
-            jours === undefined ? 'Lecture de l\'historique…' : 'Historique indisponible'));
-        return;
-    }
-    const plancher = Math.min(...complets.map((jour) => jour.min)) - 1;
-    const plafond = Math.max(...complets.map((jour) => jour.max)) + 1;
-    const y = (v) => base - (v - plancher) / (plafond - plancher) * (base - BARRES.haut);
-    const colonne = BARRES.largeur / jours.length;
+// ---------- La température du moment, située dans la semaine : une jauge et une phrase ----------
 
-    svg.replaceChildren(...jours.map((jour, i) => {
-        const x = colonne * (i + 0.5);
-        const groupe = creerElement('g', { class: 'barre' });
-        groupe.append(
-            creerElement('line', { class: 'barre-guide', x1: x, x2: x, y1: 8, y2: hauteur - 22 }),
-            texteSvg(x, hauteur - 5, 'graphe-legende', initialeDuJour(jour.t)),
-        );
-        if (!estComplet(jour)) { // un jour sans mesure garde sa colonne, avec un tiret
-            groupe.append(texteSvg(x, (BARRES.haut + base) / 2, 'graphe-chiffre', '—'));
-            ajouterBulle(groupe, nomDuJour(jour.t) + ' : pas de mesure');
-            return groupe;
-        }
-        const [haut, bas] = [y(jour.max), y(jour.min)];
-        groupe.classList.add('barre-' + classeTemperature(jour.moy));
-        // Un cristal : pointu en haut et en bas, une face claire et une face sombre
-        groupe.append(
-            creerPolygone([[x, haut - 5], [x - 6, haut + 1], [x - 6, bas - 1], [x, bas + 5]], 'barre-clair'),
-            creerPolygone([[x, haut - 5], [x + 6, haut + 1], [x + 6, bas - 1], [x, bas + 5]], 'barre-ombre'),
-            creerElement('circle', { class: 'barre-moyenne', cx: x, cy: y(jour.moy), r: 3 }),
-            texteSvg(x, haut - 9, 'graphe-chiffre', Math.round(jour.max) + '°'),
-            texteSvg(x, bas + 15, 'graphe-chiffre graphe-chiffre-doux', Math.round(jour.min) + '°'),
-        );
-        ajouterBulle(groupe, nomDuJour(jour.t) + ' : de ' + enFrancais(jour.min) + ' à ' + enFrancais(jour.max)
-            + ' °C, moyenne ' + enFrancais(jour.moy) + ' °C');
-        return groupe;
-    }));
+// La référence : les jours d'avant aujourd'hui. null tant qu'on n'a pas de quoi comparer.
+function situerTemperature(jours, actuelle) {
+    const avant = (jours || []).slice(0, -1).filter((jour) => jour.min !== null && jour.max !== null);
+    if (avant.length === 0 || actuelle === null || actuelle === undefined) return null;
+    const min = Math.min(...avant.map((jour) => jour.min));
+    const max = Math.max(...avant.map((jour) => jour.max));
+    const marge = Math.max((max - min) * 0.15, 0.5);
+    const debut = min - marge;
+    const position = limiter((actuelle - debut) / (max + marge - debut), 0, 1);
+    const verdict = actuelle > max ? 'Plus chaud que cette semaine'
+        : actuelle < min ? 'Plus frais que cette semaine' : 'Dans la norme de la semaine';
+    return { min, max, position, verdict, classe: actuelle > max ? 'chaud' : actuelle < min ? 'frais' : 'normal' };
 }
