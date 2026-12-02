@@ -1,9 +1,9 @@
 /* ========== Polices, hébergées dans polices/ (licence SIL OFL, voir polices/README.md) ========== */
 /* Lora est une police « variable » : un seul fichier couvre toutes les graisses de 400 à 700 */
-@font-face { font-family: 'Alpino-Light'; font-style: normal; font-weight: 400 700; font-display: swap; src: url("polices/alpino-light.woff2") format("woff2"); }
-@font-face { font-family: 'Alpino-Regular'; font-style: normal; font-weight: 400 700; font-display: swap; src: url("polices/alpino-regular.woff2") format("woff2"); }
-@font-face { font-family: 'Satoshi-Black'; font-style: italic; font-weight: 400 700; font-display: swap; src: url("polices/alpino-light.woff2") format("woff2"); }
-@font-face { font-family: 'Satoshi-Black'; font-style: normal; font-weight: 400 700; font-display: swap; src: url("polices/satoshi-black.woff2") format("woff2"); }
+@font-face { font-family: 'Alpino-Light'; font-style: normal; font-weight: 400 700; font-display: swap; src: url("polices/Alpino-Light.woff2") format("woff2"); }
+@font-face { font-family: 'Alpino-Regular'; font-style: normal; font-weight: 400 700; font-display: swap; src: url("polices/Alpino-Regular.woff2") format("woff2"); }
+@font-face { font-family: 'Satoshi-Black'; font-style: italic; font-weight: 400 700; font-display: swap; src: url("polices/Alpino-Light.woff2") format("woff2"); }
+@font-face { font-family: 'Satoshi-Black'; font-style: normal; font-weight: 400 700; font-display: swap; src: url("polices/Satoshi-Black.woff2") format("woff2"); }
 
 /* ========== Tokens : sombre, vert forêt, une couleur par état ========== */
 :root {
@@ -78,11 +78,12 @@ body {
 
 /* Les zones du jardin : des onglets dans la police du site, la zone affichée soulignée d'un trait épais.
    « Jardin » (la vue d'ensemble, toujours en premier) est mis à part des dix zones par un filet. */
-.zones { display: flex; align-items: stretch; gap: 2px; }
+/* min-width: 0 et overflow : sur un écran étroit, la rangée défile au lieu de pousser « Voir en AR » hors de l'écran */
+.zones { display: flex; align-items: stretch; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .zones a {
     flex: none;
     position: relative;
-    padding: 6px 10px 8px;
+    padding: 6px 6px 8px;
     border-radius: 6px 6px 0 0;
     font-family: var(--serif);
     font-size: 0.95rem;
@@ -326,6 +327,9 @@ body {
     100% { transform: translateY(36px); opacity: 0.15; }
 }
 .intensite { display: flex; justify-content: center; gap: 6px; margin: 2px 0; }
+/* Les crans de pluie n'ont de sens que s'il pleut : visibility (et non display) garde leur place,
+   pour que la tuile ne change pas de hauteur quand la pluie arrive ou s'arrête */
+.tuile-pluie:not([data-ciel="pluie"]) .intensite { visibility: hidden; }
 .intensite span {
     width: 11px;
     height: 15px;

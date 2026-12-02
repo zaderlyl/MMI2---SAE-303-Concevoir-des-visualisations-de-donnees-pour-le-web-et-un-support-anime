@@ -426,6 +426,18 @@ window.addEventListener('resize', () => {
 document.querySelector('#voir-mesures').addEventListener('click', () => {
     document.querySelector('.section-fiches').scrollIntoView({ behavior: dureeAnimation() ? 'smooth' : 'auto' });
 });
+// La rangée des fiches défile à l'horizontale, mais une molette de souris ne tourne que verticalement :
+// on convertit. Arrivé au bout de la rangée, on rend la main à la page pour qu'elle défile normalement.
+elements.fiches.addEventListener('wheel', (evenement) => {
+    if (Math.abs(evenement.deltaX) >= Math.abs(evenement.deltaY)) return; // trackpad : déjà horizontal
+    const liste = elements.fiches;
+    const auBout = evenement.deltaY > 0
+        ? liste.scrollLeft + liste.clientWidth >= liste.scrollWidth - 1
+        : liste.scrollLeft <= 0;
+    if (auBout) return;
+    evenement.preventDefault();
+    liste.scrollLeft += evenement.deltaY;
+}, { passive: false }); // passive: false, sinon preventDefault est ignoré et la page défile en même temps
 afficherZones();
 actualiser();
 setInterval(actualiser, DELAI_RAFRAICHISSEMENT);
