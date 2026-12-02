@@ -481,6 +481,8 @@ body {
     scrollbar-width: thin;
     scrollbar-color: var(--foret) transparent;
 }
+/* Pendant le défilement animé à la molette (dashboard.js), l'aimantation est suspendue */
+.fiches.defile { scroll-snap-type: none; }
 
 .fiche {
     --couleur-etat: var(--unknown);

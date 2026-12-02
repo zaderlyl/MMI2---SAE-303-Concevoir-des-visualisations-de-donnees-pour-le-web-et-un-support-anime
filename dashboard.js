@@ -428,15 +428,62 @@ document.querySelector('#voir-mesures').addEventListener('click', () => {
 });
 // La rangée des fiches défile à l'horizontale, mais une molette de souris ne tourne que verticalement :
 // on convertit. Arrivé au bout de la rangée, on rend la main à la page pour qu'elle défile normalement.
+// Le défilement est animé : chaque cran déplace une cible, et la rangée la rattrape image par image
+// (elle parcourt une fraction de l'écart restant à chaque image : départ vif, arrivée en douceur).
+// Quand la molette s'arrête, la cible se cale sur la fiche la plus proche, pour ne jamais finir sur une fiche coupée.
+const RATTRAPAGE = 0.18; // la part de l'écart parcourue à chaque image
+const PAUSE_MOLETTE = 140; // en ms : sans nouveau cran après ce délai, on cale sur une fiche
+
+let cibleFiches = null; // la position visée, ou null quand rien ne bouge
+let imageFiches = null;
+let attenteCalage = null;
+
+function largeurFiche(liste) {
+    const [premiere, deuxieme] = liste.children;
+    return premiere && deuxieme ? deuxieme.offsetLeft - premiere.offsetLeft : 0;
+}
+
+function animerFiches() {
+    const liste = elements.fiches;
+    const ecart = cibleFiches - liste.scrollLeft;
+    // Le navigateur arrondit scrollLeft : un pas de moins d'un pixel serait perdu et l'animation ne finirait jamais
+    if (Math.abs(ecart) <= 1) {
+        liste.scrollLeft = cibleFiches;
+        cibleFiches = null;
+        imageFiches = null;
+        liste.classList.remove('defile'); // l'aimantation CSS reprend la main
+        return;
+    }
+    liste.scrollLeft += Math.sign(ecart) * Math.max(Math.abs(ecart) * RATTRAPAGE, 1);
+    imageFiches = requestAnimationFrame(animerFiches);
+}
+
 elements.fiches.addEventListener('wheel', (evenement) => {
     if (Math.abs(evenement.deltaX) >= Math.abs(evenement.deltaY)) return; // trackpad : déjà horizontal
     const liste = elements.fiches;
-    const auBout = evenement.deltaY > 0
-        ? liste.scrollLeft + liste.clientWidth >= liste.scrollWidth - 1
-        : liste.scrollLeft <= 0;
+    const maximum = liste.scrollWidth - liste.clientWidth;
+    const depart = cibleFiches ?? liste.scrollLeft;
+    const auBout = evenement.deltaY > 0 ? depart >= maximum - 1 : depart <= 0;
     if (auBout) return;
     evenement.preventDefault();
-    liste.scrollLeft += evenement.deltaY;
+
+    // deltaMode 1 : certaines souris comptent en lignes et non en pixels
+    const pixels = evenement.deltaMode === 1 ? evenement.deltaY * 40 : evenement.deltaY;
+    const cible = limiter(depart + pixels, 0, maximum);
+    if (!dureeAnimation()) { // mouvement réduit demandé : on saute directement
+        liste.scrollLeft = cible;
+        return;
+    }
+    cibleFiches = cible;
+    // Pendant l'animation, l'aimantation CSS (scroll-snap) ramènerait la rangée en arrière à chaque image
+    liste.classList.add('defile');
+    if (!imageFiches) imageFiches = requestAnimationFrame(animerFiches);
+
+    clearTimeout(attenteCalage);
+    attenteCalage = setTimeout(() => {
+        const pas = largeurFiche(liste);
+        if (pas && cibleFiches !== null) cibleFiches = limiter(Math.round(cibleFiches / pas) * pas, 0, maximum);
+    }, PAUSE_MOLETTE);
 }, { passive: false }); // passive: false, sinon preventDefault est ignoré et la page défile en même temps
 afficherZones();
 actualiser();
