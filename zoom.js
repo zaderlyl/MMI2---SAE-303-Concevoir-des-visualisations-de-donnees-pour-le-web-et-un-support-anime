@@ -13,6 +13,7 @@ const zoom = {
 };
 
 const SEUIL_BALAYAGE = 50; // en pixels, pour distinguer un balayage d'un simple toucher
+const SEUIL_TOUCHER = 6; // en pixels : au-delà, le pointeur a glissé (rotation 3D), ce n'est plus un toucher
 const CLE_INDICE = 'herbier-indice-vu';
 
 let plantsAffiches = []; // les plants du dernier affichage, dans l'ordre des numéros
@@ -106,9 +107,20 @@ if (!lireIndiceVu()) {
 let departBalayage = null;
 let vientDeBalayer = false; // un balayage se termine par un "click" qu'il faut ignorer
 
+let departToucher = null; // gardé jusqu'au "click", contrairement à departBalayage remis à zéro au pointerup
+
 zoom.scene.addEventListener('pointerdown', (evenement) => {
     departBalayage = { x: evenement.clientX, y: evenement.clientY };
+    departToucher = departBalayage;
 });
+
+// Un toucher dans le vide de la scène : ni sur l'île dessinée (le canvas 3D ou le SVG), ni sur une carte ou un bouton
+function estToucherDansLeVide(evenement) {
+    if (!departToucher) return false;
+    const deplacement = Math.hypot(evenement.clientX - departToucher.x, evenement.clientY - departToucher.y);
+    if (deplacement > SEUIL_TOUCHER) return false;
+    return evenement.target === zoom.scene || evenement.target.matches('canvas, #ile');
+}
 
 zoom.scene.addEventListener('pointerup', (evenement) => {
     // En 3D, glisser fait tourner l'île : on change alors de plante avec les flèches
@@ -131,6 +143,9 @@ zoom.scene.addEventListener('click', (evenement) => {
     const code = vueIle.planteSous(evenement);
     if (code && code !== codeFocus) {
         zoomerSur(code, codeFocus ? 'remplacer' : 'ajouter');
+    } else if (!code && codeFocus && estToucherDansLeVide(evenement)) {
+        // Toucher à côté de la plante ramène à l'île entière, comme le bouton retour
+        demanderRetour();
     }
 });
 

@@ -95,7 +95,9 @@ function dessinerSoleil(meteo) {
     ecrire('#uv-niveau', nuit ? 'Nuit' : palier.texte);
 }
 
-// ---------- La pluie : un nuage, des gouttes qui tombent, une éprouvette pour le cumul du jour ----------
+// ---------- La météo : le ciel du moment (soleil, lune ou nuage de pluie) et l'éprouvette du cumul du jour ----------
+// La station n'a pas de capteur de nuages : on ne sait pas dire « nuageux ». Le ciel se déduit donc de la pluie
+// (elle passe avant tout) puis de la lumière (la nuit, mesurée par meteo.js) : pluie, nuit ou beau temps.
 
 const NOMBRE_GOUTTES = 7;
 const ECHELLE_CUMUL = 20; // en mm : le haut de l'éprouvette, agrandi s'il pleut davantage
@@ -119,7 +121,29 @@ function construirePluie(svg) {
         place.append(goutte);
         gouttes.append(place);
     }
-    svg.append(gouttes, nuage);
+    // Le soleil et la lune de beau temps, au centre, à la place du nuage
+    const soleil = creerElement('g', { class: 'ciel-soleil', transform: 'translate(50 34)' });
+    for (let i = 0; i < 8; i++) {
+        const angle = i * 45;
+        soleil.append(creerPolygone([polaire(angle - 9, 19), polaire(angle, 27), polaire(angle + 9, 19)], 'ciel-rayon'));
+    }
+    for (let i = 0; i < 6; i++) {
+        soleil.append(creerPolygone([[0, 0], polaire(i * 60, 16), polaire(i * 60 + 60, 16)], 'facette-' + (i % 3)));
+    }
+    const lune = creerElement('g', { class: 'ciel-lune', transform: 'translate(48 36) scale(0.62)' });
+    lune.append(
+        creerElement('path', { class: 'lune-corps', d: 'M 6 -30 L -14 -26 L -28 -10 L -29 9 L -17 25 L 2 31 L 20 24 L 29 12 L 12 14 L -4 5 L -9 -10 L -5 -22 Z' }),
+        creerPolygone([[22, -24], [24, -19], [29, -17], [24, -15], [22, -10], [20, -15], [15, -17], [20, -19]], 'etoile'),
+    );
+    svg.append(soleil, lune, gouttes, nuage);
+}
+
+// Le ciel à afficher : la pluie d'abord, puis le jour ou la nuit
+function cielDuMoment(meteo, palier) {
+    if (!meteo || palier.niveau === 'inconnu') return { ciel: 'inconnu', texte: palier.texte };
+    if (palier.niveau !== '0') return { ciel: 'pluie', texte: 'Pluie ' + palier.texte.toLowerCase() };
+    if (meteo.nuit) return { ciel: 'nuit', texte: 'Nuit sans pluie' };
+    return { ciel: 'beau', texte: 'Beau temps' };
 }
 
 function dessinerPluie(meteo) {
@@ -131,6 +155,8 @@ function dessinerPluie(meteo) {
     const palier = trouverPalier(PALIERS_PLUIE, intensite);
     const tuile = svg.closest('.tuile');
     tuile.dataset.niveau = palier.niveau;
+    const ciel = cielDuMoment(meteo, palier);
+    tuile.dataset.ciel = ciel.ciel;
 
     const visibles = [0, 3, 5, 7][Number(palier.niveau)] || 0;
     svg.querySelectorAll('.goutte-tombante').forEach((goutte, i) => goutte.classList.toggle('visible', i < visibles));
@@ -140,7 +166,7 @@ function dessinerPluie(meteo) {
     tuile.style.setProperty('--remplissage', cumul === null || cumul === undefined ? 0 : limiter(cumul / echelle, 0, 1));
 
     ecrire('#pluie-intensite', formaterMeteo(intensite, 'mm/h'));
-    ecrire('#pluie-niveau', palier.texte);
+    ecrire('#pluie-niveau', ciel.texte);
     ecrire('#pluie-cumul', formaterMeteo(cumul, 'mm'));
 }
 
