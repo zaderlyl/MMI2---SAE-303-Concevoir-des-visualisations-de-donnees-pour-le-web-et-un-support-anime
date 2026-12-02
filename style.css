@@ -296,7 +296,11 @@ body {
 .etoile { fill: #f6f0d2; }
 
 /* ---------- La pluie : --remplissage est la hauteur d'eau dans l'éprouvette, de 0 à 1 ---------- */
-.tuile-pluie { --remplissage: 0; --duree: 2.2s; transition: background 0.8s; }
+.tuile-pluie { --remplissage: 0; --duree: 2.2s; display: flex; flex-direction: column; transition: background 0.8s; }
+/* Sans pluie, le ciel occupe toute la place libre de la tuile : le dessin y est centré (le SVG garde ses
+   proportions et se cale au milieu de sa boîte), et le texte grossit un peu */
+.tuile-pluie:not([data-ciel="pluie"]) #nuage { flex: 1 1 auto; height: auto; min-height: clamp(70px, 12vh, 130px); }
+.tuile-pluie:not([data-ciel="pluie"]) #pluie-niveau { font-size: 0.85rem; }
 .tuile-pluie[data-niveau="0"] { --teinte: var(--texte-doux); }
 .tuile-pluie[data-niveau="1"] { --teinte: #b4daf0; --duree: 2.2s; background: color-mix(in srgb, #82b9de 7%, var(--tuile)); }
 .tuile-pluie[data-niveau="2"] { --teinte: #82b9de; --duree: 1.7s; background: color-mix(in srgb, #82b9de 14%, var(--tuile)); }
@@ -327,9 +331,9 @@ body {
     100% { transform: translateY(36px); opacity: 0.15; }
 }
 .intensite { display: flex; justify-content: center; gap: 6px; margin: 2px 0; }
-/* Les crans de pluie n'ont de sens que s'il pleut : visibility (et non display) garde leur place,
-   pour que la tuile ne change pas de hauteur quand la pluie arrive ou s'arrête */
-.tuile-pluie:not([data-ciel="pluie"]) .intensite { visibility: hidden; }
+/* Les mesures de pluie (crans, mm/h, cumul du jour) n'apparaissent que s'il pleut : sinon le ciel suffit.
+   Quand la pluie arrive, la tuile (et celle de l'UV, sur la même rangée) grandit d'environ 30 px : c'est rare, et voulu. */
+.tuile-pluie:not([data-ciel="pluie"]) :is(.intensite, #pluie-intensite, .cumul) { display: none; }
 .intensite span {
     width: 11px;
     height: 15px;

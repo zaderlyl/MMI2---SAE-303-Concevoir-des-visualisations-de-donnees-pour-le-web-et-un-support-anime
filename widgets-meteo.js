@@ -122,7 +122,7 @@ function construirePluie(svg) {
         gouttes.append(place);
     }
     // Le soleil et la lune de beau temps, au centre, à la place du nuage
-    const soleil = creerElement('g', { class: 'ciel-soleil', transform: 'translate(50 34)' });
+    const soleil = creerElement('g', { class: 'ciel-soleil', transform: 'translate(50 42) scale(1.35)' }); // au milieu du cadre (100 × 84)
     for (let i = 0; i < 8; i++) {
         const angle = i * 45;
         soleil.append(creerPolygone([polaire(angle - 9, 19), polaire(angle, 27), polaire(angle + 9, 19)], 'ciel-rayon'));
@@ -130,7 +130,7 @@ function construirePluie(svg) {
     for (let i = 0; i < 6; i++) {
         soleil.append(creerPolygone([[0, 0], polaire(i * 60, 16), polaire(i * 60 + 60, 16)], 'facette-' + (i % 3)));
     }
-    const lune = creerElement('g', { class: 'ciel-lune', transform: 'translate(48 36) scale(0.62)' });
+    const lune = creerElement('g', { class: 'ciel-lune', transform: 'translate(48 42) scale(1.05)' });
     lune.append(
         creerElement('path', { class: 'lune-corps', d: 'M 6 -30 L -14 -26 L -28 -10 L -29 9 L -17 25 L 2 31 L 20 24 L 29 12 L 12 14 L -4 5 L -9 -10 L -5 -22 Z' }),
         creerPolygone([[22, -24], [24, -19], [29, -17], [24, -15], [22, -10], [20, -15], [15, -17], [20, -19]], 'etoile'),
