@@ -527,7 +527,7 @@ body {
     margin-top: -22px;
     border: 1px solid var(--foret); /* le vert du bouton « Voir en AR » : elles se voient sur l'île */
     border-radius: 50%;
-    background: color-mix(in srgb, var(--tuile) 85%, transparent);
+    background: var(--foret); /* plein, comme le bouton « Voir en AR » */
     color: var(--texte);
     font-family: var(--serif);
     font-size: 1.5rem;
@@ -537,7 +537,8 @@ body {
 }
 .fleche-gauche { left: 12px; }
 .fleche-droite { right: 12px; }
-.fleche-zone:hover { background: var(--foret); }
+/* Même survol que « Voir en AR » : le vert passe à la couleur terre */
+.fleche-zone:hover, .fleche-zone:focus-visible { background: var(--terre); border-color: var(--terre); }
 .en-focus .fleche-zone { opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; }
 
 /* ---------- L'île SVG (solution de secours) ---------- */
