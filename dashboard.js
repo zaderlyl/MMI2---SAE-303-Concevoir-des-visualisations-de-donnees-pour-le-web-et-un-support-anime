@@ -147,6 +147,18 @@ elements.zones.addEventListener('click', (evenement) => {
     changerDeZone(demandee, true);
 });
 
+// Les flèches de part et d'autre de l'île : la zone d'avant ou d'après, dans l'ordre de la rangée
+// (Jardin, T01 … T10), en boucle. Elles passent par changerDeZone, comme un clic sur la rangée.
+function allerAZoneVoisine(sens) {
+    const zones = [...elements.zones.querySelectorAll('a')].map((lien) => new URL(lien.href).searchParams.get('zone'));
+    if (zones.length === 0) return; // la liste des zones n'est pas encore lue
+    const index = zones.indexOf(zoneAffichee);
+    changerDeZone(zones[(index + sens + zones.length) % zones.length], true);
+}
+
+document.querySelector('#zone-precedente').addEventListener('click', () => allerAZoneVoisine(-1));
+document.querySelector('#zone-suivante').addEventListener('click', () => allerAZoneVoisine(1));
+
 // Précédent / suivant du navigateur. zoom.js écoute aussi popstate pour ses plantes : une entrée de plante
 // garde la même adresse, donc la même zone, et changerDeZone ne fait alors rien.
 window.addEventListener('popstate', () => changerDeZone(lireZoneDemandee(), false));
@@ -162,10 +174,12 @@ function marquerZoneCourante() {
     if (courant) elements.zones.scrollLeft = courant.offsetLeft - elements.zones.offsetLeft - 8;
 }
 
-// Pendant la lecture de la nouvelle zone, l'île et les fiches s'effacent et glissent (style.css) ;
-// elles reviennent au premier dessin de la nouvelle zone (finirTransition, dans afficher)
+// Pendant la lecture de la nouvelle zone, l'île plonge (scene3d.js) et les valeurs s'effacent en fondu
+// (style.css). Tout revient au premier dessin de la nouvelle zone (finirTransition, dans afficher).
+// Seule l'opacité change dans la page : aucun bloc ne bouge ni ne change de taille.
 function commencerTransition() {
     document.body.classList.add('change-de-zone');
+    if (vueIle.partir) vueIle.partir(); // l'île SVG de secours n'a pas cette animation
 }
 
 function finirTransition() {

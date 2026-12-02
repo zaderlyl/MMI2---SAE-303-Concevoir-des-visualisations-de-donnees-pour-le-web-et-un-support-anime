@@ -108,7 +108,8 @@ async function demarrer() {
         return;
     }
     // tourneAuDoigt : le glisser fait tourner l'île, zoom.js ne s'en sert donc pas pour changer de plante
-    remplacerVueIle({ dessiner, cadrerPlante, cadrerMassif, planteSous, tourneAuDoigt: true });
+    // partir : appelé par dashboard.js quand on change de zone, avant que la nouvelle zone soit lue
+    remplacerVueIle({ dessiner, cadrerPlante, cadrerMassif, planteSous, partir, tourneAuDoigt: true });
 }
 
 function webglDisponible() {
@@ -466,7 +467,7 @@ function rendreImage(maintenant) {
     // Le flottement s'arrête doucement pendant le zoom, comme l'île SVG
     const amplitudeVoulue = codeCadre || !mouvement ? 0 : AMPLITUDE_FLOTTEMENT;
     amplitude += (amplitudeVoulue - amplitude) * 0.05;
-    modele.position.y = Math.sin(maintenant / PERIODE_FLOTTEMENT * Math.PI * 2) * amplitude;
+    modele.position.y = Math.sin(maintenant / PERIODE_FLOTTEMENT * Math.PI * 2) * amplitude + decalageTransition(maintenant);
 
     if (animation) avancerCamera(maintenant);
     // Rotation libre sur le massif comme en vue plante (autour de la plante zoomée), sauf pendant un zoom
@@ -497,7 +498,43 @@ function mettreEnAvant(objet, survolee, mouvement) {
 
 // ---------- Dessiner les données (appelé à chaque rafraîchissement) ----------
 
+// ---------- Changer de zone : l'île plonge, puis la nouvelle remonte ----------
+
+// L'île descend en accélérant pendant que la nouvelle zone se lit, puis la nouvelle remonte et se pose
+// avec un petit rebond amorti. Tout se passe dans la scène : la page autour ne bouge pas.
+// Le fondu, lui, est fait en CSS sur le canvas (.change-de-zone, style.css).
+const PROFONDEUR_PLONGEE = 0.35; // en unités du modèle : l'île fait environ 2 de large
+const DUREE_PLONGEE = 300; // ms
+const DUREE_REMONTEE = 550; // ms
+let transition = null; // { sens: 'part' | 'arrive', debut } ou null
+
+function partir() {
+    if (dureeAnimation() === 0) return; // le téléphone demande de réduire les animations
+    transition = { sens: 'part', debut: performance.now() };
+}
+
+// Le décalage vertical de l'île à cet instant, ajouté au flottement (rendreImage)
+function decalageTransition(maintenant) {
+    if (!transition) return 0;
+    const t = Math.min(1, (maintenant - transition.debut) / (transition.sens === 'part' ? DUREE_PLONGEE : DUREE_REMONTEE));
+    if (transition.sens === 'part') return -PROFONDEUR_PLONGEE * t * t; // accélère vers le bas, reste en bas
+    if (t === 1) transition = null;
+    // Remonte depuis là où elle était : si la zone était déjà en mémoire, la plongée n'a pas fini
+    return transition ? transition.depart * (1 - sortieAvecRebond(t)) : 0;
+}
+
+// Arrive un peu au-dessus de sa place puis s'y pose (courbe « ease-out-back »)
+function sortieAvecRebond(t) {
+    const elan = 1.6;
+    return 1 + (elan + 1) * Math.pow(t - 1, 3) + elan * Math.pow(t - 1, 2);
+}
+
 function dessiner(plants, mesures) {
+    // La nouvelle zone arrive pendant que l'ancienne île est en bas : elle remonte
+    if (transition && transition.sens === 'part') {
+        const maintenant = performance.now();
+        transition = { sens: 'arrive', debut: maintenant, depart: decalageTransition(maintenant) };
+    }
     derniereVue = { plants, mesures };
     chargerVariantes(plants); // en tâche de fond : chaque variante arrivée redessine l'île
     canvas.dataset.etat = mesures.etat;

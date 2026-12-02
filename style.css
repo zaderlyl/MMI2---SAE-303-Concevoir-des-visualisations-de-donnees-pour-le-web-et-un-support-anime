@@ -91,12 +91,27 @@ body {
 .zones a:hover { border-color: var(--foret); color: var(--texte); }
 .zones a[aria-current='page'] { border-color: var(--foret); background: var(--foret); color: var(--texte); font-weight: 700; }
 
-/* Changer de zone (dashboard.js) : l'île et les fiches s'effacent en glissant pendant la lecture,
-   puis reviennent avec la nouvelle zone. Sans mouvement si le téléphone le demande (bloc reduced-motion). */
-#scene canvas, #scene #ile, .section-fiches { transition: opacity 0.35s, transform 0.35s; }
+/* Changer de zone (dashboard.js) : l'île plonge et remonte dans la scène 3D (scene3d.js) et s'efface
+   un peu pendant ce temps ; les valeurs qui changent passent en fondu. Seule l'opacité est animée :
+   aucun bloc ne bouge ni ne change de taille. Sans animation si le téléphone le demande (reduced-motion). */
+#scene canvas, #scene #ile { transition: opacity 0.3s; }
 .change-de-zone #scene canvas,
-.change-de-zone #scene #ile,
-.change-de-zone .section-fiches { opacity: 0.25; transform: translateX(-24px); }
+.change-de-zone #scene #ile { opacity: 0.35; }
+#zone, #numero, #verdict, #heure, #age-mesure,
+.tuile-semaine > :not(.tuile-titre), .tuile-temperature > :not(.tuile-titre), .sol-corps,
+.fiches { transition: opacity 0.25s; }
+.change-de-zone :is(#zone, #numero, #verdict, #heure, #age-mesure, .sol-corps, .fiches),
+.change-de-zone :is(.tuile-semaine, .tuile-temperature) > :not(.tuile-titre) { opacity: 0; }
+
+/* Ce qui changeait de taille d'une zone à l'autre, et déplaçait la page :
+   - le titre ("Nord centre-ouest" passait sur deux lignes) : une seule ligne, coupée si besoin ;
+   - le verdict, caché quand tout va bien : il garde sa place, invisible, au lieu de disparaître. */
+.entete h1 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.verdict[hidden] { display: block; visibility: hidden; }
+/* Une seule ligne aussi : « Tout le massif va bien » passait sur deux lignes, « Menthe a soif » sur une */
+.verdict { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Et « mesuré à 16:18 (il y a 3 min) » : avec un verdict court, le bloc rétrécissait et la ligne se coupait */
+.statut .etiquette { white-space: nowrap; }
 
 /* L'information principale : une phrase, précédée d'un point de la couleur de l'état du massif */
 .statut { margin-left: auto; text-align: right; }
@@ -362,11 +377,19 @@ body {
 .demo-ligne output { grid-area: sortie; color: var(--dry); }
 .demo-ligne input { grid-area: curseur; width: 100%; margin: 0; accent-color: var(--dry); }
 
+/* L'alerte flotte en bas à gauche, par-dessus la page : en apparaissant ou en disparaissant
+   (« Historique incomplet »…), elle ne pousse plus le tableau vers le bas */
 .alerte {
-    margin: 10px 20px 0;
+    position: fixed;
+    left: 20px;
+    bottom: 20px;
+    z-index: 5;
+    max-width: 420px;
+    margin: 0;
     padding: 8px 12px;
     border-left: 3px solid var(--dry);
     background: var(--tuile);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
     font-size: 0.9rem;
 }
 .alerte[hidden] { display: none; }
@@ -492,6 +515,30 @@ body {
 }
 .etiquette-ile[hidden] { display: none; }
 .en-focus .legende { opacity: 0; }
+
+/* Les flèches de zone, à mi-hauteur de chaque côté de l'île. Posées par-dessus (absolute) : elles ne
+   prennent aucune place. En vue plante, elles s'effacent puis deviennent inactives (visibility, après le fondu). */
+.fleche-zone {
+    position: absolute;
+    top: 50%;
+    z-index: 2;
+    width: 44px;
+    height: 44px;
+    margin-top: -22px;
+    border: 1px solid var(--foret); /* le vert du bouton « Voir en AR » : elles se voient sur l'île */
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--tuile) 85%, transparent);
+    color: var(--texte);
+    font-family: var(--serif);
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: opacity 0.3s, visibility 0s, background 0.2s;
+}
+.fleche-gauche { left: 12px; }
+.fleche-droite { right: 12px; }
+.fleche-zone:hover { background: var(--foret); }
+.en-focus .fleche-zone { opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; }
 
 /* ---------- L'île SVG (solution de secours) ---------- */
 .ile polygon { stroke: rgba(0, 0, 0, 0.08); stroke-width: 0.5; stroke-linejoin: round; }
@@ -671,14 +718,18 @@ body {
     .colonne-droite .tuile-titre { margin-top: -10px; margin-bottom: 6px; }
     .duo { gap: 10px; }
     /* Les six plants sur une seule rangée, le picto au-dessus du nom */
-    .fiches { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-    /* Vue Jardin : 43 fiches. Sans plafond, elles prendraient toute la hauteur et l'île tomberait à zéro.
-       Au-delà, elles défilent dans leur bande ; une zone (6 fiches, une rangée) n'atteint jamais ce plafond. */
-    .section-fiches { max-height: 38%; overflow-y: auto; scrollbar-width: thin; }
+    /* Une bande de hauteur fixe : une rangée de 7 fiches (le maximum d'une zone, T04). L'île garde ainsi
+       la même taille d'une zone à l'autre. La vue Jardin (43 fiches) défile dans la bande. */
+    .fiches { grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: 93px; }
+    .section-fiches { flex: none; height: 93px; overflow-y: auto; scrollbar-width: thin; }
+    /* Le titre garde la même largeur : la rangée des zones, juste à côté, ne glisse plus */
+    .entete h1 { flex: 0 0 30rem; }
     .fiche { flex-direction: column; justify-content: center; gap: 2px; padding: 6px 4px; text-align: center; }
     .fiche-vignette { width: 38px; height: 40px; }
     .colonne > * { flex-shrink: 0; }
-    .colonne-gauche .tuile { display: flex; flex: 1 0 auto; flex-direction: column; }
+    /* Deux tuiles de même hauteur, fixée par la colonne et non par leur contenu : pendant la lecture d'une
+       autre sonde, la semaine perdait une ligne et la tuile du dessous remontait de quelques pixels */
+    .colonne-gauche .tuile { display: flex; flex: 1 1 0; flex-direction: column; }
 
     /* La tuile du vent descend jusqu'en bas de la colonne, et sa boussole prend la place libre */
     .colonne-droite .tuile-vent { display: flex; flex: 1 0 auto; flex-direction: column; }
@@ -734,7 +785,7 @@ body {
     /* Les zones passent sous le titre, sur toute la largeur : elles défilent au doigt si l'écran est étroit */
     .zones { order: 4; flex-basis: 100%; overflow-x: auto; scrollbar-width: none; }
     /* L'alerte se pose en bas du premier écran, au-dessus du bouton */
-    .alerte { position: absolute; right: 12px; bottom: 76px; left: 12px; z-index: 4; margin: 0; }
+    .alerte { position: absolute; right: 12px; bottom: 76px; left: 12px; z-index: 4; max-width: none; margin: 0; }
 
     .tableau { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 12px 24px; }
     /* Les colonnes s'effacent : leurs tuiles se rangent directement dans la grille, dans cet ordre */
