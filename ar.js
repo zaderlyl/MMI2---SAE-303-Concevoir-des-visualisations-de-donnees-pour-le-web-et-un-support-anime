@@ -12,8 +12,18 @@ const ILE_Y = 0.25;
 // Distance au panneau : l'île a 0,35 de rayon, 0,4 laisse un petit jour entre son dos et le bois
 const ILE_Z = 0.4;
 const OMBRE_TAILLE = 0.9;
-// ar.html?simulation : sans caméra, pour régler l'affichage sur ordinateur (voir simulerNotreTracker)
-const SIMULATION = new URLSearchParams(location.search).has('simulation');
+// ar.html?simulation : sans caméra, pour régler l'affichage sur ordinateur (voir simulerTracker).
+// ar.html?simulation=t04-sud-centre-est simule un autre tracker que le nôtre (format vérifié, sinon le nôtre).
+const PARAMETRES = new URLSearchParams(location.search);
+const SIMULATION = PARAMETRES.has('simulation');
+const TRACKER_DE_SIMULATION = /^t\d{2}-[a-z-]+$/.test(PARAMETRES.get('simulation') || '')
+    ? PARAMETRES.get('simulation')
+    : MON_TRACKER;
+// Les variantes de plantes de Lilian, listées par espèce (voir assets/low-poly/README.md)
+const DOSSIER_MODELES = 'assets/low-poly/';
+const FICHIER_VARIANTES = DOSSIER_MODELES + 'modeles.json';
+const NOM_GENERIQUE = 'generique'; // la forme d'attente : le nom que classeEspece donne aux espèces inconnues
+const TEINTES_GENERIQUE = ['#6f8f4e', '#86a45c', '#5a7841'];
 
 // A-Frame initialise la scène après le chargement du script : on attend qu'elle soit prête
 const scenePrete = new Promise((resoudre) => {
@@ -27,9 +37,13 @@ async function demarrerAR() {
     const pack = await lireApi('/ar/packs/' + PACK);
     if (TRACKER_SIMULE) await remplacerParNotreTracker(pack);
     await scenePrete;
+    // Une seule île pour tout le jardin : elle s'accroche au tracker vu (accrocherIle). maxTrack vaut 1,
+    // un seul tracker est suivi à la fois : charger dix îles pèserait lourd sur un téléphone, pour rien.
+    entiteIle = creerIle();
+    scene.append(entiteIle);
 
     if (SIMULATION) {
-        simulerNotreTracker(pack);
+        simulerTracker(pack);
         return;
     }
 
@@ -50,22 +64,32 @@ function creerAncre(cible) {
     ancre.append(...creerContenu(cible));
     ancre.addEventListener('targetFound', () => trackerTrouve(cible));
     ancre.addEventListener('targetLost', () => trackerPerdu(cible));
+    ancres.set(cible.tracker.slug, ancre);
     return ancre;
 }
 
 const points = new Map(); // slug du tracker -> l'entité d'où partent les branches de l'arbre
+const ancres = new Map(); // slug du tracker -> l'entité qui suit ce tracker (ou le support de la simulation)
 
-// Ce qui s'affiche sur un tracker en 3D : l'île sur le nôtre, rien de visible sur les autres.
+// Ce que chaque tracker porte en propre : l'ombre de l'île et le point d'où part l'arbre.
+// L'île elle-même est unique et vient s'accrocher au tracker vu (accrocherIle).
 // Aucun texte en 3D : la police d'A-Frame est floue et sans accents, tout le texte est en HTML (ar-arbre.js).
 function creerContenu(cible) {
-    const notre = cible.tracker.slug === MON_TRACKER;
-    // Un point invisible où s'accroche l'arbre des mesures : au-dessus de l'île, ou au centre du tracker
+    // Un point invisible où s'accroche l'arbre des mesures, au-dessus de l'île
     const point = document.createElement('a-entity');
-    point.setAttribute('position', notre ? [0, ILE_Y + 0.15, ILE_Z].join(' ') : '0 0 0');
+    point.setAttribute('position', [0, ILE_Y + 0.15, ILE_Z].join(' '));
     points.set(cible.tracker.slug, point);
+    return [point, creerOmbre()];
+}
 
-    if (!notre) return [point];
-    return [point, creerOmbre(), creerIle()];
+// L'île passe sous le tracker vu : elle suit alors ses mouvements, et MindAR la cache avec lui quand il est perdu.
+// On déplace l'objet three.js, pas l'élément HTML : A-Frame réinitialiserait l'entité (et rechargerait le modèle).
+function accrocherIle(cible) {
+    const support = ancres.get(cible.tracker.slug);
+    if (!support || !entiteIle) return;
+    support.object3D.add(entiteIle.object3D);
+    // Par A-Frame et pas par object3D.visible : son composant "visible", initialisé plus tard, l'écraserait
+    entiteIle.setAttribute('visible', true);
 }
 
 // Une ombre douce portée sur le panneau, derrière l'île : un dégradé radial du noir au transparent, dessiné dans un canvas
@@ -103,6 +127,7 @@ function creerCarte(plant, numero) {
 
 // ---------- L'île de Lilian et ses plantes ----------
 
+let entiteIle = null; // l'entité A-Frame de l'île, unique, accrochée au tracker vu
 let ileChargee = false; // le GLB pèse lourd en 4G : tant qu'il n'est pas là, on le dit
 let sol = null; // l'objet "ile" du modèle : le sol où l'on pose la copie du deuxième Ciste
 let nappe = null; // l'objet "nappe" du modèle : l'eau qui monte avec l'humidité (reglerNappe, commun.js)
@@ -113,10 +138,14 @@ const PALETTE = { sec: couleurCss('--dry'), humide: couleurCss('--wet') };
 const originaux = new Map(); // nom de l'objet ("ciste"…) -> la plante du modèle
 const copies = new Map(); // "ciste#1" -> la copie créée pour le deuxième Ciste
 let objetsParCode = new Map(); // code du plant -> son objet 3D : l'arbre y accroche ses branches
+const emplacements = []; // [x, z] des places de l'île : celles des plantes de Lilian, puis les places libres
+let manifeste = {}; // classe de l'espèce -> fichiers .glb de ses variantes (modeles.json)
+const chargements = new Set(); // les fichiers de variantes déjà demandés : une seule fois chacun
 
-// L'île, devant notre tracker seulement
+// L'île, cachée jusqu'au premier tracker vu (accrocherIle la rend visible)
 function creerIle() {
     const ile = document.createElement('a-entity');
+    ile.setAttribute('visible', false);
     ile.setAttribute('gltf-model', 'assets/low-poly/ile-web.glb');
     // Le modèle a son haut en +Y, comme le tracker droit : aucune rotation, l'île tient debout
     ile.setAttribute('scale', [ILE_ECHELLE, ILE_ECHELLE, ILE_ECHELLE].join(' '));
@@ -138,12 +167,19 @@ function preparerIle(racine) {
     racine.traverse((objet) => {
         if (objet.isMesh && objet !== sol && objet !== nappe && !DECORS_ETAT.includes(objet.name)) plantes.push(objet);
     });
+    plantes.forEach(preparerPlante);
+
+    // Les places où poser un plant : celle de chaque plante de Lilian, puis les emplacements libres (commun.js)
     for (const objet of plantes) {
-        poserSurSaBase(objet); // pivot au pied : elle penche et grandit depuis le sol
-        equiperPlante(objet);
-        objet.visible = false; // affichée seulement si un plant de l'API lui correspond
-        originaux.set(objet.name, objet);
+        objet.userData.placeModele = emplacements.length;
+        emplacements.push([objet.position.x, objet.position.z]);
     }
+    emplacements.push(...EMPLACEMENTS_COPIES);
+
+    // La forme d'attente des espèces sans modèle, avec la matière des plantes de Lilian (couleurs par sommet)
+    const generique = creerPlanteGenerique(plantes);
+    sol.parent.add(generique);
+    preparerPlante(generique);
 
     ileChargee = true;
     lancerAnimation();
@@ -151,6 +187,79 @@ function preparerIle(racine) {
         statut.textContent = MESSAGE_TOUCHER;
         if (plantsVisibles) placerPlantes(plantsVisibles);
         if (arbreDeplie()) remplirArbreDe(); // les branches peuvent maintenant partir des plantes
+    }
+}
+
+// Une plante prête à servir, du modèle de l'île ou d'un fichier de variante : pied au sol, couleurs, gouttes
+function preparerPlante(objet) {
+    poserSurSaBase(objet); // pivot au pied : elle penche et grandit depuis le sol
+    equiperPlante(objet);
+    objet.visible = false; // affichée seulement si un plant de l'API lui correspond
+    originaux.set(objet.name, objet);
+}
+
+// Un buisson à facettes, de la taille moyenne des plantes de l'île, en trois verts posés face par face.
+// La même forme que sur le dashboard (scene3d.js), refaite ici avec le three.js d'A-Frame.
+function creerPlanteGenerique(plantes) {
+    const tailles = plantes.map((objet) => objet.geometry.boundingBox.getSize(new THREE.Vector3()));
+    const moyenne = (axe) => tailles.length ? tailles.reduce((somme, taille) => somme + taille[axe], 0) / tailles.length : 0.3;
+    const largeur = (moyenne('x') + moyenne('z')) / 2 * 0.7;
+    const hauteur = moyenne('y') * 0.7;
+
+    const geometrie = new THREE.IcosahedronGeometry(0.5, 0); // déjà « non indexée » : chaque face a ses sommets
+    geometrie.scale(largeur, hauteur, largeur);
+    geometrie.translate(0, hauteur / 2, 0);
+    geometrie.computeVertexNormals(); // facettes plates : chaque face a ses propres sommets
+    const couleurs = new Float32Array(geometrie.getAttribute('position').count * 3);
+    const teintes = TEINTES_GENERIQUE.map((teinte) => new THREE.Color(teinte));
+    for (let sommet = 0; sommet < couleurs.length / 3; sommet++) {
+        teintes[Math.floor(sommet / 3) % teintes.length].toArray(couleurs, sommet * 3);
+    }
+    geometrie.setAttribute('color', new THREE.BufferAttribute(couleurs, 3));
+
+    const objet = new THREE.Mesh(geometrie, plantes.length ? plantes[0].material : new THREE.MeshStandardMaterial({ vertexColors: true }));
+    objet.name = NOM_GENERIQUE;
+    return objet;
+}
+
+// ---------- Les variantes de Lilian (un .glb par variante, listés dans modeles.json) ----------
+
+// Lu une fois au démarrage. Absent ou illisible : pas de variante, la forme générique reste.
+fetch(FICHIER_VARIANTES)
+    .then((reponse) => (reponse.ok ? reponse.json() : {}))
+    .then((lu) => {
+        manifeste = lu;
+        if (visible && plantsVisibles) placerPlantes(plantsVisibles); // le tracker déjà vu prend ses variantes
+    })
+    .catch((erreur) => console.warn('Pas de variantes de plantes :', erreur.message));
+
+// Seulement les variantes des espèces du tracker vu, et une seule fois chacune
+function chargerVariantes(plants) {
+    for (const classe of new Set(plants.map(classeEspece))) {
+        for (const fichier of manifeste[classe] || []) {
+            if (chargements.has(fichier)) continue;
+            chargements.add(fichier);
+            chargerVariante(fichier);
+        }
+    }
+}
+
+// L'objet porte le nom complet du fichier ("ciste-2.glb") : l'île a déjà un objet "ciste-2"
+async function chargerVariante(fichier) {
+    try {
+        const gltf = await new THREE.GLTFLoader().loadAsync(DOSSIER_MODELES + fichier);
+        let objet = null;
+        gltf.scene.traverse((enfant) => {
+            if (!objet && enfant.isMesh) objet = enfant; // une plante par fichier
+        });
+        if (!objet) throw new Error('aucune forme dans le fichier');
+        objet.name = fichier;
+        sol.parent.add(objet); // à côté des plantes de l'île, dans le même repère
+        calculerNormalesPlates(objet);
+        preparerPlante(objet);
+        if (visible && plantsVisibles) placerPlantes(plantsVisibles); // remplace la forme générique tout de suite
+    } catch (erreur) {
+        console.warn('Variante ' + fichier + ' illisible, la forme générique reste :', erreur.message);
     }
 }
 
@@ -208,31 +317,90 @@ function animerPlantes(maintenant) {
     requestAnimationFrame(animerPlantes);
 }
 
-// Chaque plant prend l'objet de son espèce (même règle que le dashboard, classeEspece dans commun.js),
-// avec la teinte, l'inclinaison et les gouttes de son état. La nappe suit l'humidité de la sonde.
+// Cache toutes les plantes : entre deux trackers, l'île ne garde pas les plants du précédent
+function masquerPlantes() {
+    for (const objet of [...originaux.values(), ...copies.values()]) objet.visible = false;
+    objetsParCode = new Map();
+}
+
+// Chaque plant du tracker vu prend sa forme (même règle que le dashboard, scene3d.js), avec la teinte,
+// l'inclinaison et les gouttes de son état. La nappe suit l'humidité de la sonde.
 function placerPlantes(plants) {
-    if (!ileChargee || visible.tracker.slug !== MON_TRACKER) return; // l'île n'est que sur notre tracker
+    if (!ileChargee || !visible) return;
+    chargerVariantes(plants); // en tâche de fond : chaque variante arrivée replace les plantes
     const reference = plantDeReference(plants); // la sonde est commune, comme sur le dashboard
     const humidite = reference ? trouverMesure(reference, 'soil_moisture') : null;
     reglerNappe(nappe, humidite ? humidite.v : null);
     const temperature = reference ? trouverMesure(reference, 'soil_temperature') : null;
     reglerGivre(givre, temperature ? temperature.v : null);
-    for (const objet of [...originaux.values(), ...copies.values()]) objet.visible = false;
-    objetsParCode = new Map();
+    masquerPlantes();
+    const deNotreZone = visible.tracker.slug === MON_TRACKER;
     const exemplairesPris = new Map(); // nom de l'objet -> nombre de plants qui l'utilisent déjà
-    for (const plant of plants) {
-        const nom = classeEspece(plant);
-        if (!originaux.has(nom)) continue; // espèce sans modèle 3D : sa branche partira du centre
+    const associations = plants.map((plant) => {
+        const { nom, varie } = formeDuPlant(plant, deNotreZone);
         const rang = exemplairesPris.get(nom) || 0;
         exemplairesPris.set(nom, rang + 1);
-        // Le 1er plant prend "ciste", le 2e "ciste-2" si Lilian l'a modélisé, sinon une copie
-        const objet = rang === 0 ? originaux.get(nom) : originaux.get(nom + '-' + (rang + 1)) || copieDe(nom, rang);
+        return { plant, objet: exemplaire(nom, rang, varie) };
+    });
+    placerSurIle(associations.map(({ objet }) => objet));
+    for (const { plant, objet } of associations) {
+        if (objet.userData.sansPlace) continue; // sa branche de l'arbre partira du centre de l'île
         const etat = etatDuPlant(plant);
         objet.visible = true;
         colorerPlante(objet, etat, PALETTE);
         objet.userData.inclinaisonVoulue = etat === 'dry' ? INCLINAISON_SECHE : 0;
         objet.userData.gouttes.visible = etat === 'wet';
         objetsParCode.set(plant.code, objet);
+    }
+}
+
+// La forme d'un plant : une variante tirée d'après son code (toujours la même), le modèle de l'espèce,
+// ou la forme générique. Notre tracker (T10) garde les plantes de l'île, sans tirage.
+function formeDuPlant(plant, deNotreZone) {
+    const classe = classeEspece(plant);
+    const choix = deNotreZone && originaux.has(classe) ? [classe] : variantesDisponibles(classe);
+    if (choix.length > 1) return { nom: choix[empreinte(plant.code) % choix.length], varie: true };
+    if (choix.length === 1) return { nom: choix[0], varie: false };
+    return { nom: NOM_GENERIQUE, varie: false };
+}
+
+// Le modèle de l'île compte comme première variante, puis les fichiers déjà arrivés, dans l'ordre du manifeste
+function variantesDisponibles(classe) {
+    const fichiers = (manifeste[classe] || []).filter((fichier) => originaux.has(fichier));
+    return originaux.has(classe) ? [classe, ...fichiers] : fichiers;
+}
+
+// Un nombre tiré du code du plant ("LOM-03") : le même à chaque visite, différent d'un plant à l'autre
+function empreinte(code) {
+    let resultat = 0;
+    for (const lettre of code) resultat = (resultat * 31 + lettre.charCodeAt(0)) >>> 0;
+    return resultat;
+}
+
+// Le 1er plant prend l'objet, le 2e "ciste-2" si l'île l'a, sinon une copie.
+// Avec des variantes, "ciste-2" peut être tiré par un autre plant : on copie toujours.
+function exemplaire(nom, rang, varie) {
+    if (rang === 0) return originaux.get(nom);
+    if (nom === NOM_GENERIQUE || varie) return copieDe(nom, rang);
+    return originaux.get(nom + '-' + (rang + 1)) || copieDe(nom, rang);
+}
+
+// Une plante de l'île reste à sa place. Les copies, variantes et formes génériques prennent les places
+// libres : celles des plantes absentes de ce tracker, puis les emplacements de commun.js.
+// Sans place (plus de plants que de places), le plant est caché plutôt que posé n'importe où.
+function placerSurIle(objets) {
+    const occupees = new Set(objets.map((objet) => objet.userData.placeModele).filter((place) => place !== undefined));
+    const libres = emplacements.filter((_, place) => !occupees.has(place));
+    for (const objet of objets) {
+        if (objet.userData.placeModele !== undefined) continue;
+        const place = libres.shift();
+        if (!place) {
+            objet.userData.sansPlace = true;
+            continue;
+        }
+        objet.userData.sansPlace = false;
+        const [x, z] = place;
+        objet.position.set(x, hauteurDuSol(x, z), z);
     }
 }
 
@@ -248,9 +416,8 @@ function copieDe(nom, rang) {
         hauteur: original.userData.hauteur,
         gouttes: copie.getObjectByName('gouttes'),
         inclinaisonVoulue: 0,
+        // pas de placeModele : placerSurIle lui donne une place libre
     };
-    const [x, z] = EMPLACEMENTS_COPIES[copies.size % EMPLACEMENTS_COPIES.length];
-    copie.position.set(x, hauteurDuSol(x, z), z);
     copie.scale.setScalar(ECHELLE_COPIE);
     copie.rotation.y = 1.3 + copies.size; // tournée : on ne voit pas tout de suite que c'est la même plante
     original.parent.add(copie);
@@ -291,7 +458,8 @@ async function lirePlantsDuTracker(cible) {
     if (deja && Date.now() - deja.date < DELAI_RAFRAICHISSEMENT - 1000) return deja.plants;
 
     const date = Date.now(); // la date de la demande, pas de la réponse
-    const plants = await lirePlants(cible.plants);
+    // Une requête par sonde plutôt qu'une par plant : l'API limite à 120 requêtes par minute pour tout le réseau
+    const plants = await lirePlantsParSonde(cible.plants);
     memoire.set(slug, { plants, date });
     return plants;
 }
@@ -347,7 +515,7 @@ function marquerNoeudChoisi() {
     }
 }
 
-// Une vibration courte quand notre île apparaît : dehors, on sait que c'est détecté sans regarder.
+// Une vibration courte quand l'île apparaît sur un tracker : dehors, on sait que c'est détecté sans regarder.
 // Au plus une toutes les 3 s : un cadrage qui tremble perd et retrouve le tracker, il ne doit pas bourdonner.
 // navigator.vibrate n'existe pas sur iPhone. Chrome le bloque tant qu'on n'a pas touché la page, avec une erreur
 // dans la console : avant ce premier toucher, on ne l'appelle pas.
@@ -366,13 +534,14 @@ function trackerTrouve(cible) {
     if (visible !== cible) {
         plantsVisibles = null;
         lectureEchouee = false;
+        masquerPlantes(); // l'île arrive vide sur ce tracker, puis prend ses plants dès qu'ils sont lus
     }
-    if (!visible && cible.tracker.slug === MON_TRACKER) vibrer();
+    if (!visible) vibrer();
     visible = cible;
+    accrocherIle(cible);
     lancerAnimation();
     viseur.hidden = true;
-    const ileAttendue = cible.tracker.slug === MON_TRACKER && !ileChargee;
-    statut.textContent = ileAttendue ? 'Chargement de l\'île…' : MESSAGE_TOUCHER;
+    statut.textContent = ileChargee ? MESSAGE_TOUCHER : 'Chargement de l\'île…';
     statut.hidden = false;
     afficherPlants(cible);
 }
@@ -485,10 +654,12 @@ async function remplacerParNotreTracker(pack) {
     cible.plants = notre.plants;
 }
 
-// ar.html?simulation : pas de caméra (donc pas besoin de HTTPS). Notre tracker est posé, fixe,
+// ar.html?simulation : pas de caméra (donc pas besoin de HTTPS). Un tracker est posé, fixe,
 // devant l'objectif, comme si MindAR venait de le trouver : on règle l'île et le panneau sur ordinateur.
-function simulerNotreTracker(pack) {
-    const cible = pack.targets.find((c) => c.tracker.slug === MON_TRACKER);
+// Le nôtre par défaut, un autre avec ar.html?simulation=t04-sud-centre-est.
+function simulerTracker(pack) {
+    const cible = pack.targets.find((c) => c.tracker.slug === TRACKER_DE_SIMULATION)
+        || pack.targets.find((c) => c.tracker.slug === MON_TRACKER);
     // Le même repère qu'une ancre MindAR (largeur du tracker = 1), droit comme sur son piquet,
     // un peu tourné pour voir l'écart entre l'île et le panneau
     const support = document.createElement('a-entity');
@@ -499,6 +670,7 @@ function simulerNotreTracker(pack) {
     image.setAttribute('src', cible.tracker.active_version.image.file_url);
     support.append(image, ...creerContenu(cible));
     scene.append(support);
+    ancres.set(cible.tracker.slug, support); // l'île viendra s'y accrocher, comme sur une vraie ancre
 
     document.body.classList.add('simulation');
     trackerTrouve(cible);

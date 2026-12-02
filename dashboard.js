@@ -27,41 +27,70 @@ const elements = {
 
 // La zone affichée vient de l'adresse : index.html?zone=t04-sud-centre-est. Sans zone, c'est la nôtre (T10).
 // Le format est vérifié avant d'entrer dans l'adresse de l'API : pas de "../" ni de "?" glissés dans le chemin.
-const ZONE = lireZoneDemandee();
+// ?zone=jardin : tout le jardin d'un coup, les 43 plants sur dix îles (scene3d.js)
+const JARDIN = 'jardin';
+const TRACKER_JARDIN = { slug: JARDIN, name: 'Jardin · Tout le jardin' };
+
+// La zone affichée change sans recharger la page (changerDeZone) : une variable, pas une constante.
+// Nom long exprès : plusieurs fonctions ont une variable locale "zone" (la zone d'humidité idéale).
+let zoneAffichee = lireZoneDemandee();
 
 function lireZoneDemandee() {
     const demandee = new URLSearchParams(window.location.search).get('zone');
+    if (demandee === JARDIN) return JARDIN;
     return demandee && /^t\d{2}-[a-z-]+$/.test(demandee) ? demandee : MON_TRACKER;
 }
 
+// Les plants de tout le jardin : la liste /plants (une requête, gardée pour la session) porte déjà
+// le tracker, la sonde et l'espèce de chaque plant. Rangés par zone puis par code, pour les fiches.
+async function lireTrackerDuJardin() {
+    const plants = await lireApiGardee('/plants');
+    const tries = [...plants].sort((a, b) =>
+        (a.tracker ? a.tracker.slug : '').localeCompare(b.tracker ? b.tracker.slug : '') || a.code.localeCompare(b.code));
+    return { ...TRACKER_JARDIN, plants: tries };
+}
+
 let zoneInconnue = false; // l'API a répondu 404 : la zone de l'adresse n'existe pas
+let apiSaturee = false; // l'API a répondu 429 : trop de requêtes depuis notre réseau (120 par minute)
 let donnees = null; // la dernière lecture réussie : { tracker, plants, meteo, historique }
 let derniereMiseAJour = null; // l'heure de cette lecture
 let apiEnPanne = false;
 let lectureEnCours = false; // vrai pendant qu'on attend l'API
+let relireEnSuite = false; // une zone a été choisie pendant une lecture : on relit dès qu'elle finit
 
 async function actualiser() {
     // Si l'API met plus d'une minute à répondre, on n'empile pas une deuxième lecture par-dessus la première
-    if (lectureEnCours) return;
+    if (lectureEnCours) {
+        relireEnSuite = true;
+        return;
+    }
     lectureEnCours = true;
+    const zoneLue = zoneAffichee; // si on change de zone pendant la lecture, ses réponses ne sont plus affichées
     try {
-        await lireSol();
+        await lireSol(zoneLue);
+        if (zoneLue !== zoneAffichee) return;
         afficher(); // le sol d'abord : c'est l'information principale
         if (!apiEnPanne) {
-            await lireComplements();
-            afficher();
+            await lireComplements(donnees);
+            if (zoneLue === zoneAffichee) afficher();
         }
     } finally {
         lectureEnCours = false;
+        if (relireEnSuite) {
+            relireEnSuite = false;
+            actualiser();
+        }
     }
 }
 
-async function lireSol() {
+async function lireSol(zoneLue) {
     // Le try ne protège que la lecture de l'API : c'est la seule panne qu'on sait expliquer à l'écran.
     // Une erreur d'affichage reste visible dans la console au lieu d'être déguisée en « API injoignable ».
     try {
-        const tracker = await lireApi('/ar/trackers/' + ZONE);
-        const plants = await lirePlants(tracker.plants);
+        // La liste des plants de la zone ne change pas pendant la visite : lue une fois, gardée pour la session
+        const tracker = zoneLue === JARDIN ? await lireTrackerDuJardin() : await lireApiGardee('/ar/trackers/' + zoneLue);
+        const plants = await lirePlantsParSonde(tracker.plants);
+        if (zoneLue !== zoneAffichee) return; // réponse d'une zone qu'on a quittée entre-temps
         donnees = { ...donnees, tracker, plants };
         derniereMiseAJour = new Date();
         apiEnPanne = false;
@@ -69,12 +98,15 @@ async function lireSol() {
         console.warn('API injoignable :', erreur.message);
         apiEnPanne = true;
         zoneInconnue = erreur.statut === 404;
+        apiSaturee = erreur.statut === 429;
     }
 }
 
-// La météo et l'historique complètent le sol : leur panne ne le cache pas
-async function lireComplements() {
-    const avecSonde = donnees.tracker.plants.find((plant) => plant.device);
+// La météo et l'historique complètent le sol : leur panne ne le cache pas.
+// cible : l'objet de données de la zone lue. Changer de zone en crée un neuf : ces réponses vont dans
+// l'ancien objet, qui n'est plus affiché, au lieu de se mélanger à la nouvelle zone.
+async function lireComplements(cible) {
+    const avecSonde = cible.tracker.plants.find((plant) => plant.device);
     const [meteo, historique] = await Promise.allSettled([
         lireMeteo(),
         avecSonde ? lireHistorique(avecSonde.device.device_id) : Promise.reject(new Error('aucune sonde')),
@@ -82,10 +114,79 @@ async function lireComplements() {
     for (const lecture of [meteo, historique]) {
         if (lecture.status === 'rejected') console.warn('Complément illisible :', lecture.reason.message);
     }
-    donnees.meteo = meteo.status === 'fulfilled' ? meteo.value : null;
+    cible.meteo = meteo.status === 'fulfilled' ? meteo.value : null;
     // Historique illisible : on garde celui d'avant s'il y en a un, et on le signale (afficherFraicheur)
-    if (historique.status === 'fulfilled') donnees.historique = historique.value;
-    else donnees.historique = donnees.historique ? { ...donnees.historique, incomplet: true } : null;
+    if (historique.status === 'fulfilled') cible.historique = historique.value;
+    else cible.historique = cible.historique ? { ...cible.historique, incomplet: true } : null;
+}
+
+// ---------- Changer de zone sans recharger la page ----------
+
+// Les liens T01…T10 restent de vrais liens (ils marchent sans ce script, ou ouverts dans un nouvel onglet).
+// Un clic simple est intercepté : l'adresse change sans rechargement, seule la nouvelle zone est lue,
+// et le bouton retour du navigateur revient à la zone d'avant (popstate).
+function changerDeZone(nouvelle, ajouterHistorique) {
+    if (nouvelle === zoneAffichee) return;
+    if (ajouterHistorique) history.pushState({ zone: nouvelle }, '', '?zone=' + encodeURIComponent(nouvelle));
+    if (codeFocus) revenirAuMassif(); // zoom.js : une plante zoomée de l'ancienne zone n'a plus de sens
+    zoneAffichee = nouvelle;
+    // La météo est la même pour tout le jardin : on la garde jusqu'à la prochaine lecture. Le reste repart de zéro.
+    donnees = donnees ? { meteo: donnees.meteo } : null;
+    apiEnPanne = false;
+    zoneInconnue = false;
+    apiSaturee = false;
+    marquerZoneCourante();
+    commencerTransition();
+    actualiser();
+}
+
+elements.zones.addEventListener('click', (evenement) => {
+    const lien = evenement.target.closest('a[href]');
+    // Ctrl, Maj, clic molette… : le navigateur ouvre un nouvel onglet, on le laisse faire
+    if (!lien || evenement.button !== 0 || evenement.ctrlKey || evenement.metaKey || evenement.shiftKey) return;
+    const demandee = new URL(lien.href).searchParams.get('zone');
+    if (!demandee) return;
+    evenement.preventDefault();
+    changerDeZone(demandee, true);
+});
+
+// Les flèches de part et d'autre de l'île : la zone d'avant ou d'après, dans l'ordre de la rangée
+// (Jardin, T01 … T10), en boucle. Elles passent par changerDeZone, comme un clic sur la rangée.
+function allerAZoneVoisine(sens) {
+    const zones = [...elements.zones.querySelectorAll('a')].map((lien) => new URL(lien.href).searchParams.get('zone'));
+    if (zones.length === 0) return; // la liste des zones n'est pas encore lue
+    const index = zones.indexOf(zoneAffichee);
+    changerDeZone(zones[(index + sens + zones.length) % zones.length], true);
+}
+
+document.querySelector('#zone-precedente').addEventListener('click', () => allerAZoneVoisine(-1));
+document.querySelector('#zone-suivante').addEventListener('click', () => allerAZoneVoisine(1));
+
+// Précédent / suivant du navigateur. zoom.js écoute aussi popstate pour ses plantes : une entrée de plante
+// garde la même adresse, donc la même zone, et changerDeZone ne fait alors rien.
+window.addEventListener('popstate', () => changerDeZone(lireZoneDemandee(), false));
+
+// La zone affichée porte aria-current, et la rangée défile pour la garder en vue sur téléphone
+function marquerZoneCourante() {
+    for (const lien of elements.zones.querySelectorAll('a')) {
+        const actif = new URL(lien.href).searchParams.get('zone') === zoneAffichee;
+        if (actif) lien.setAttribute('aria-current', 'page');
+        else lien.removeAttribute('aria-current');
+    }
+    const courant = elements.zones.querySelector('[aria-current]');
+    if (courant) elements.zones.scrollLeft = courant.offsetLeft - elements.zones.offsetLeft - 8;
+}
+
+// Pendant la lecture de la nouvelle zone, l'île plonge (scene3d.js) et les valeurs s'effacent en fondu
+// (style.css). Tout revient au premier dessin de la nouvelle zone (finirTransition, dans afficher).
+// Seule l'opacité change dans la page : aucun bloc ne bouge ni ne change de taille.
+function commencerTransition() {
+    document.body.classList.add('change-de-zone');
+    if (vueIle.partir) vueIle.partir(); // l'île SVG de secours n'a pas cette animation
+}
+
+function finirTransition() {
+    document.body.classList.remove('change-de-zone');
 }
 
 // Redessine toute la page à partir de la dernière lecture (et de la démo, si elle est ouverte)
@@ -94,10 +195,15 @@ function afficher() {
         afficherPanne(false);
         return;
     }
-    if (!donnees) {
-        if (apiEnPanne) afficherPanne(false);
+    // Pas encore de plants pour cette zone (premier chargement, ou zone tout juste choisie)
+    if (!donnees || !donnees.tracker) {
+        if (apiEnPanne) {
+            afficherPanne(false);
+            finirTransition();
+        }
         return;
     }
+    finirTransition();
     const vue = appliquerDemo(construireVue(donnees));
     afficherEntete(donnees.tracker);
     afficherMassif(vue);
@@ -143,6 +249,7 @@ function afficherMassif(vue) {
         humidite: humidite ? humidite.v : null,
         temperature: temperature ? temperature.v : null,
         etat: etat,
+        jardin: zoneAffichee === JARDIN, // dix îles au lieu d'une (scene3d.js)
     });
 }
 
@@ -213,8 +320,8 @@ function formaterAge(dateIso) {
 // L'API ne répond pas : on le dit, et on garde les dernières valeurs si on en a
 function afficherPanne(avecValeurs) {
     if (avecValeurs) {
-        definirAlerte('Connexion à l\'API perdue. Valeurs de ' + formaterHeure(derniereMiseAJour.toISOString())
-            + ', nouvel essai dans une minute.');
+        definirAlerte((apiSaturee ? 'L\'API du jardin est saturée.' : 'Connexion à l\'API perdue.')
+            + ' Valeurs de ' + formaterHeure(derniereMiseAJour.toISOString()) + ', nouvel essai dans une minute.');
         return;
     }
     document.body.dataset.etat = 'unknown';
@@ -226,9 +333,11 @@ function afficherPanne(avecValeurs) {
     elements.etatSol.textContent = LIBELLES_ETAT.unknown;
     elements.temperature.textContent = '—';
     elements.humiditeSemaine.textContent = '—';
-    definirAlerte(zoneInconnue
-        ? 'La zone « ' + ZONE + ' » n\'existe pas. Choisissez une zone dans la liste en haut de la page.'
-        : 'Impossible de joindre l\'API du jardin. Nouvel essai dans une minute.');
+    let message = 'Impossible de joindre l\'API du jardin. Nouvel essai dans une minute.';
+    if (zoneInconnue) message = 'La zone « ' + zoneAffichee + ' » n\'existe pas. Choisissez une zone dans la liste en haut de la page.';
+    // L'API accepte 120 requêtes par minute pour tout le réseau (toute la salle) : elle se libère seule
+    if (apiSaturee) message = 'L\'API du jardin reçoit trop de demandes en ce moment. Nouvel essai dans une minute.';
+    definirAlerte(message);
     dessinerGoutte(elements.goutteSol, null, null);
     afficherSemaine(null, null);
     afficherMeteo(null);
@@ -301,11 +410,10 @@ function dessinerVignette(svg, plant) {
 // la page sur la zone choisie, et marchent même si le reste du script échoue.
 async function afficherZones() {
     try {
-        const trackers = await lireApi('/ar/trackers');
-        elements.zones.replaceChildren(...trackers.map(creerLienZone));
-        // Sur téléphone la rangée défile : on amène la zone affichée dans le champ, sans bouger la page
-        const courant = elements.zones.querySelector('[aria-current]');
-        if (courant) elements.zones.scrollLeft = courant.offsetLeft - elements.zones.offsetLeft - 8;
+        const trackers = await lireApiGardee('/ar/trackers');
+        // « Jardin » en premier : la vue d'ensemble, puis les dix zones
+        elements.zones.replaceChildren(creerLienZone(TRACKER_JARDIN), ...trackers.map(creerLienZone));
+        marquerZoneCourante();
     } catch (erreur) {
         console.warn('Liste des zones illisible :', erreur.message); // la zone affichée reste lisible
     }
@@ -316,7 +424,6 @@ function creerLienZone(tracker) {
     lien.href = '?zone=' + encodeURIComponent(tracker.slug);
     lien.textContent = tracker.name.split('·')[0].trim(); // "T04 · Sud centre-est" devient "T04"
     lien.title = tracker.name;
-    if (tracker.slug === ZONE) lien.setAttribute('aria-current', 'page');
     return lien;
 }
 

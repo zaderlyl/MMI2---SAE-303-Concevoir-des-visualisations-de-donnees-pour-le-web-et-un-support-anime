@@ -1,0 +1,13 @@
+{
+    "scabieuse": ["scabieuse-1.glb", "scabieuse-2.glb", "scabieuse-3.glb"],
+    "sauge-microphylla": ["sauge-microphylla-1.glb"],
+    "sauge-officinale": ["sauge-officinale-1.glb"],
+    "menthe": ["menthe-1.glb"],
+    "phlomis": ["phlomis-1.glb"],
+    "iris": ["iris-1.glb"],
+    "aloes": ["aloes-2.glb"],
+    "ciste": ["ciste-2.glb", "ciste-3.glb"],
+    "echeveria": ["echeveria-2.glb"],
+    "euphorbe": ["euphorbe-2.glb"],
+    "joubarbe": ["joubarbe-2.glb"]
+}

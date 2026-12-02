@@ -45,6 +45,83 @@ async function lirePlants(plants) {
     });
 }
 
+// Les plants d'une zone avec peu de requêtes. L'API limite à 120 requêtes par minute et par adresse IP,
+// un quota partagé par toute la classe : une requête par plant (lirePlants) le dépasse vite, et les plants
+// refusés (erreur 429) passaient en gris. Ici : une requête par sonde (ses dernières mesures valent pour tous
+// ses plants) et la zone idéale de chaque espèce, lue une fois par session car elle ne change pas.
+// L'état est calculé comme le fait l'API, par etatSelonZone.
+async function lirePlantsParSonde(plants) {
+    const sondes = [...new Set(plants.filter((plant) => plant.device).map((plant) => plant.device.device_id))];
+    const especes = [...new Set(plants.map((plant) => plant.species.slug))];
+    const [lecturesSondes, lecturesZones] = await Promise.all([
+        Promise.allSettled(sondes.map((sonde) => lireApi('/devices/' + encodeURIComponent(sonde)))),
+        Promise.allSettled(especes.map(lireZoneEspece)),
+    ]);
+
+    const mesuresParSonde = new Map();
+    lecturesSondes.forEach((lecture, i) => {
+        if (lecture.status === 'fulfilled') mesuresParSonde.set(sondes[i], lecture.value.latest || []);
+        else console.warn('Sonde ' + sondes[i] + ' illisible :', lecture.reason.message);
+    });
+    // Aucune sonde lisible : c'est une panne, la page appelante l'affiche
+    if (sondes.length > 0 && mesuresParSonde.size === 0) throw lecturesSondes[0].reason;
+
+    const zoneParEspece = new Map();
+    lecturesZones.forEach((lecture, i) => {
+        if (lecture.status === 'fulfilled') zoneParEspece.set(especes[i], lecture.value);
+        else console.warn('Zone idéale de ' + especes[i] + ' illisible :', lecture.reason.message);
+    });
+
+    return plants.map((plant) => {
+        const mesures = plant.device ? mesuresParSonde.get(plant.device.device_id) : undefined;
+        if (!mesures) return plantInjoignable(plant);
+        // Fiche de l'espèce illisible (429, réseau) : sans zone, on ne peut pas juger le sol. On le dit
+        // (inconnu, « Lecture impossible ») au lieu d'afficher « Sol correct » : etatSelonZone renverrait ok.
+        // On garde ses mesures : la sonde, elle, a répondu. Nouvel essai au prochain rafraîchissement.
+        if (!zoneParEspece.has(plant.species.slug)) return { ...plantInjoignable(plant), latest: mesures };
+        // null ici est une vraie réponse : l'API ne donne pas de zone pour cette espèce
+        const zone = zoneParEspece.get(plant.species.slug);
+        const humidite = mesures.find((mesure) => mesure.sensor === 'soil_moisture');
+        return {
+            ...plant,
+            latest: mesures,
+            soil_status: {
+                state: humidite ? etatSelonZone(humidite.v, zone) : 'unknown',
+                min: zone ? zone.min : null,
+                max: zone ? zone.max : null,
+            },
+        };
+    });
+}
+
+// Lit une donnée qui ne change pas pendant une visite (la liste des zones, les plants d'une zone, la fiche
+// d'une espèce) et la garde pour la session : changer de zone recharge la page, et ces données resservent.
+// garder : ne stocke que ce qui sert. Stockage bloqué (navigation privée) : on relit, sans planter.
+async function lireApiGardee(chemin, garder = (donnee) => donnee) {
+    const cle = 'api:' + chemin;
+    try {
+        const gardee = sessionStorage.getItem(cle);
+        if (gardee !== null) return JSON.parse(gardee);
+    } catch (erreur) {
+        // stockage illisible : on passe à la lecture
+    }
+    const donnee = garder(await lireApi(chemin));
+    try {
+        sessionStorage.setItem(cle, JSON.stringify(donnee));
+    } catch (erreur) {
+        // stockage plein ou refusé : on relira la prochaine fois
+    }
+    return donnee;
+}
+
+// La zone d'humidité idéale d'une espèce : { min, max }, ou null si l'API n'en donne pas
+function lireZoneEspece(slug) {
+    return lireApiGardee('/species/' + encodeURIComponent(slug), (espece) => {
+        const zone = espece.care && espece.care.soil_moisture_pct;
+        return zone && zone.min !== null && zone.min !== undefined ? { min: zone.min, max: zone.max } : null;
+    });
+}
+
 // Un plant illisible reste affiché, sans mesure. Son nom et son espèce viennent de la liste du tracker.
 function plantInjoignable(plant) {
     return {
@@ -142,6 +219,14 @@ const ESPECES = [
     { motif: /sempervivum/i, classe: 'joubarbe' },
     { motif: /euphorbia/i, classe: 'euphorbe' },
     { motif: /cistus/i, classe: 'ciste' },
+    // Les espèces des autres zones : pas encore de modèle 3D ni de silhouette, mais leur nom sert
+    // aux variantes de Lilian (assets/low-poly/modeles.json). Les deux Sauges sont deux espèces différentes.
+    { motif: /lomelosia|scabiosa/i, classe: 'scabieuse' },
+    { motif: /salvia microphylla/i, classe: 'sauge-microphylla' },
+    { motif: /salvia officinalis/i, classe: 'sauge-officinale' },
+    { motif: /mentha/i, classe: 'menthe' },
+    { motif: /phlomis/i, classe: 'phlomis' },
+    { motif: /iris/i, classe: 'iris' },
 ];
 
 function classeEspece(plant) {
