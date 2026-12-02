@@ -6,9 +6,11 @@ const panneau = document.querySelector('#panneau');
 
 // Réglages de l'île, en largeurs de tracker (le repère d'une ancre MindAR : largeur du tracker = 1)
 const ILE_ECHELLE = 0.35; // l'île fait 2 unités de large dans Blender : 0,35 la ramène à 0,7 tracker
-// Hauteur de l'herbe au-dessus du bois. Le rocher descend à 1,45 × 0,35 ≈ 0,5 sous l'herbe :
-// sous 0,5, le bas du rocher plonge dans le bois et le masque le cache.
-const ILE_HAUTEUR = 0.3;
+// Le tracker est fixé droit sur son piquet : l'île tient debout devant lui, centrée.
+// Le rocher descend à 1,45 × 0,35 ≈ 0,5 sous l'herbe : l'herbe à +0,25 centre l'île sur le tracker.
+const ILE_Y = 0.25;
+// Distance au panneau : l'île a 0,35 de rayon, 0,4 laisse un petit jour entre son dos et le bois
+const ILE_Z = 0.4;
 const OMBRE_TAILLE = 0.9;
 // ar.html?simulation : sans caméra, pour régler l'affichage sur ordinateur (voir simulerNotreTracker)
 const SIMULATION = new URLSearchParams(location.search).has('simulation');
@@ -59,31 +61,14 @@ function creerContenu(cible) {
     const notre = cible.tracker.slug === MON_TRACKER;
     // Un point invisible où s'accroche l'arbre des mesures : au-dessus de l'île, ou au centre du tracker
     const point = document.createElement('a-entity');
-    point.setAttribute('position', '0 0 ' + (notre ? ILE_HAUTEUR + 0.15 : 0));
+    point.setAttribute('position', notre ? [0, ILE_Y + 0.15, ILE_Z].join(' ') : '0 0 0');
     points.set(cible.tracker.slug, point);
 
     if (!notre) return [point];
-    return [point, creerMasque(), creerOmbre(), creerIle()];
+    return [point, creerOmbre(), creerIle()];
 }
 
-// Un plan invisible juste sous la surface du tracker : il ne dessine aucune couleur (la vidéo reste visible),
-// mais il cache tout ce qui passe dessous. Le rocher de l'île semble alors sortir du bois, comme d'un trou.
-function creerMasque() {
-    const masque = document.createElement('a-plane');
-    // Plus large que le tracker : vu de biais, le rocher plongé dans le bois dépasse de son cadre
-    masque.setAttribute('width', 4);
-    masque.setAttribute('height', 4);
-    // 1 cm sous la surface, pour ne pas cacher l'image du tracker en simulation
-    masque.setAttribute('position', '0 0 -0.01');
-    masque.addEventListener('loaded', () => {
-        const maillage = masque.getObject3D('mesh');
-        maillage.material.colorWrite = false; // n'écrit que la profondeur
-        maillage.renderOrder = -1; // dessiné avant l'île, pour que cette profondeur soit déjà là
-    });
-    return masque;
-}
-
-// Une ombre douce au pied de l'île : un dégradé radial du noir au transparent, dessiné dans un canvas
+// Une ombre douce portée sur le panneau, derrière l'île : un dégradé radial du noir au transparent, dessiné dans un canvas
 function creerOmbre() {
     const toile = document.createElement('canvas');
     toile.width = toile.height = 128;
@@ -97,7 +82,8 @@ function creerOmbre() {
     const ombre = document.createElement('a-plane');
     ombre.setAttribute('width', OMBRE_TAILLE);
     ombre.setAttribute('height', OMBRE_TAILLE);
-    ombre.setAttribute('position', '0 0 0.002'); // juste au-dessus du bois
+    // Collée au bois, un peu sous l'île : comme si la lumière venait d'en haut, devant
+    ombre.setAttribute('position', '0 -0.08 0.002');
     // depthWrite false : l'ombre transparente ne doit pas cacher le bas de l'île
     ombre.setAttribute('material', 'shader: flat; transparent: true; depthWrite: false');
     ombre.addEventListener('loaded', () => {
@@ -128,14 +114,13 @@ const originaux = new Map(); // nom de l'objet ("ciste"…) -> la plante du mod�
 const copies = new Map(); // "ciste#1" -> la copie créée pour le deuxième Ciste
 let objetsParCode = new Map(); // code du plant -> son objet 3D : l'arbre y accroche ses branches
 
-// L'île, posée sur notre tracker seulement
+// L'île, devant notre tracker seulement
 function creerIle() {
     const ile = document.createElement('a-entity');
     ile.setAttribute('gltf-model', 'assets/low-poly/ile-web.glb');
-    // Le modèle a son haut en +Y ; on le couche pour qu'il sorte du bois (+Z)
-    ile.setAttribute('rotation', '90 0 0');
+    // Le modèle a son haut en +Y, comme le tracker droit : aucune rotation, l'île tient debout
     ile.setAttribute('scale', [ILE_ECHELLE, ILE_ECHELLE, ILE_ECHELLE].join(' '));
-    ile.setAttribute('position', '0 0 ' + ILE_HAUTEUR);
+    ile.setAttribute('position', [0, ILE_Y, ILE_Z].join(' '));
     ile.addEventListener('model-loaded', (evenement) => preparerIle(evenement.detail.model));
     return ile;
 }
@@ -504,10 +489,11 @@ async function remplacerParNotreTracker(pack) {
 // devant l'objectif, comme si MindAR venait de le trouver : on règle l'île et le panneau sur ordinateur.
 function simulerNotreTracker(pack) {
     const cible = pack.targets.find((c) => c.tracker.slug === MON_TRACKER);
-    // Le même repère qu'une ancre MindAR (largeur du tracker = 1), un peu incliné comme vu en le visant
+    // Le même repère qu'une ancre MindAR (largeur du tracker = 1), droit comme sur son piquet,
+    // un peu tourné pour voir l'écart entre l'île et le panneau
     const support = document.createElement('a-entity');
-    support.setAttribute('position', '0 0.3 -2.2');
-    support.setAttribute('rotation', '-35 0 0');
+    support.setAttribute('position', '0 0 -2.2');
+    support.setAttribute('rotation', '0 -25 0');
     // L'image du tracker sous l'île, pour juger sa taille et sa place sur le bois
     const image = document.createElement('a-image');
     image.setAttribute('src', cible.tracker.active_version.image.file_url);
