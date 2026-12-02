@@ -64,9 +64,17 @@ function valeurDuJour(serie, jour) {
 
 const dernieresSeries = {}; // la dernière lecture réussie de chaque série
 let historiqueLu = null; // { date, jour, donnees } : la dernière lecture complète
+let sondeLue = null; // la sonde de ces lectures : en changer vide le cache et les séries du sol
 
 async function lireHistorique(sonde) {
     const minuit = debutDuJourAParis();
+    // Une autre sonde (on a changé de zone sans recharger la page) : rien de l'ancienne ne doit resservir,
+    // ni le cache, ni ses séries du sol gardées en secours
+    if (sondeLue !== sonde) {
+        historiqueLu = null;
+        for (const serie of ['humidite', 'minimums', 'moyennes', 'maximums']) delete dernieresSeries[serie];
+        sondeLue = sonde;
+    }
     // Au changement de jour, on relit sans attendre : le cumul et les rafales repartent de zéro
     if (historiqueLu && historiqueLu.jour === minuit && Date.now() - historiqueLu.date < DELAI_HISTORIQUE) {
         return historiqueLu.donnees;

@@ -23,6 +23,8 @@
 
     <header class="entete">
         <h1><span id="zone">Chargement…</span> <span class="surtitre">Herbier connecté · <span id="numero">T10</span> · Jardin de l'IUT de Béziers</span></h1>
+        <!-- Les 10 zones du jardin, remplies par dashboard.js : la zone affichée porte aria-current -->
+        <nav id="zones" class="zones" aria-label="Zones du jardin"></nav>
         <!-- Le verdict n'apparaît qu'en cas de souci (dashboard.js) -->
         <div class="statut">
             <p id="verdict" class="verdict" aria-live="polite" hidden></p>
@@ -60,6 +62,9 @@
 
                 <p id="indice" class="indice" hidden>Touchez une plante</p>
                 <p class="legende etiquette" aria-hidden="true">glisser pour tourner · toucher une plante</p>
+                <!-- Zone précédente / suivante, de part et d'autre de l'île (dashboard.js). Cachées quand une plante est zoomée -->
+                <button id="zone-precedente" class="fleche-zone fleche-gauche" type="button" aria-label="Zone précédente">‹</button>
+                <button id="zone-suivante" class="fleche-zone fleche-droite" type="button" aria-label="Zone suivante">›</button>
                 <!-- Petits écrans : l'île remplit l'écran, ce bouton montre qu'il y a la suite en dessous -->
                 <button id="voir-mesures" class="voir-mesures" type="button">Voir les mesures ↓</button>
 
