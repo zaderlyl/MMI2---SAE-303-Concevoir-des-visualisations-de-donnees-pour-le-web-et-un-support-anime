@@ -76,6 +76,21 @@ body {
 .entete h1 { margin: 0; font-size: 1.6rem; font-weight: 700; }
 .surtitre { margin-left: 10px; font-family: var(--mono); font-size: 0.72rem; font-weight: 400; color: var(--texte-doux); }
 
+/* Les 10 zones du jardin : une rangée d'étiquettes, la zone affichée pleine */
+.zones { display: flex; gap: 4px; }
+.zones a {
+    flex: none;
+    padding: 3px 7px;
+    border: 1px solid var(--bordure);
+    border-radius: 5px;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--texte-doux);
+    text-decoration: none;
+}
+.zones a:hover { border-color: var(--foret); color: var(--texte); }
+.zones a[aria-current='page'] { border-color: var(--foret); background: var(--foret); color: var(--texte); font-weight: 700; }
+
 /* L'information principale : une phrase, précédée d'un point de la couleur de l'état du massif */
 .statut { margin-left: auto; text-align: right; }
 .verdict { margin: 0; font-size: 1.2rem; font-weight: 700; line-height: 1.2; }
@@ -672,7 +687,7 @@ body {
 
 /* ========== Téléphone et tablette : l'île prend tout l'écran, les mesures sont en dessous ========== */
 @media (max-width: 1099px) {
-    :root { --haut-mobile: 134px; } /* la hauteur de l'en-tête posé sur l'île */
+    :root { --haut-mobile: 166px; } /* la hauteur de l'en-tête posé sur l'île, rangée des zones comprise */
 
     /* L'en-tête flotte sur le haut de l'île, sur un dégradé de la couleur de la planche */
     .entete {
@@ -691,6 +706,8 @@ body {
     .entete h1 { font-size: 1.5rem; }
     .surtitre { display: none; }
     .statut { order: 3; flex-basis: 100%; margin: 0; text-align: left; }
+    /* Les zones passent sous le titre, sur toute la largeur : elles défilent au doigt si l'écran est étroit */
+    .zones { order: 4; flex-basis: 100%; overflow-x: auto; scrollbar-width: none; }
     /* L'alerte se pose en bas du premier écran, au-dessus du bouton */
     .alerte { position: absolute; right: 12px; bottom: 76px; left: 12px; z-index: 4; margin: 0; }
 

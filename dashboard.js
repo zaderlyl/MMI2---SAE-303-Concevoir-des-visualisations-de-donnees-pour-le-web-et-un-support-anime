@@ -19,8 +19,19 @@ const elements = {
     nombrePlants: document.querySelector('#nombre-plants'),
     fiches: document.querySelector('#fiches'),
     modeleFiche: document.querySelector('#modele-fiche'),
+    zones: document.querySelector('#zones'),
 };
 
+// La zone affichée vient de l'adresse : index.html?zone=t04-sud-centre-est. Sans zone, c'est la nôtre (T10).
+// Le format est vérifié avant d'entrer dans l'adresse de l'API : pas de "../" ni de "?" glissés dans le chemin.
+const ZONE = lireZoneDemandee();
+
+function lireZoneDemandee() {
+    const demandee = new URLSearchParams(window.location.search).get('zone');
+    return demandee && /^t\d{2}-[a-z-]+$/.test(demandee) ? demandee : MON_TRACKER;
+}
+
+let zoneInconnue = false; // l'API a répondu 404 : la zone de l'adresse n'existe pas
 let donnees = null; // la dernière lecture réussie : { tracker, plants, meteo, historique }
 let derniereMiseAJour = null; // l'heure de cette lecture
 let apiEnPanne = false;
@@ -46,7 +57,7 @@ async function lireSol() {
     // Le try ne protège que la lecture de l'API : c'est la seule panne qu'on sait expliquer à l'écran.
     // Une erreur d'affichage reste visible dans la console au lieu d'être déguisée en « API injoignable ».
     try {
-        const tracker = await lireApi('/ar/trackers/' + MON_TRACKER);
+        const tracker = await lireApi('/ar/trackers/' + ZONE);
         const plants = await lirePlants(tracker.plants);
         donnees = { ...donnees, tracker, plants };
         derniereMiseAJour = new Date();
@@ -54,6 +65,7 @@ async function lireSol() {
     } catch (erreur) {
         console.warn('API injoignable :', erreur.message);
         apiEnPanne = true;
+        zoneInconnue = erreur.statut === 404;
     }
 }
 
@@ -194,7 +206,9 @@ function afficherPanne(avecValeurs) {
     elements.etatSol.textContent = LIBELLES_ETAT.unknown;
     elements.temperature.textContent = '—';
     elements.humiditeSemaine.textContent = '—';
-    definirAlerte('Impossible de joindre l\'API du jardin. Nouvel essai dans une minute.');
+    definirAlerte(zoneInconnue
+        ? 'La zone « ' + ZONE + ' » n\'existe pas. Choisissez une zone dans la liste en haut de la page.'
+        : 'Impossible de joindre l\'API du jardin. Nouvel essai dans une minute.');
     dessinerGoutte(elements.goutteSol, null, null);
     afficherSemaine(null, null);
     afficherMeteo(null);
@@ -263,6 +277,29 @@ function dessinerVignette(svg, plant) {
     svg.replaceChildren(groupe);
 }
 
+// Les liens vers les 10 zones du jardin, lus une fois dans l'API. Ce sont de vrais liens : ils rechargent
+// la page sur la zone choisie, et marchent même si le reste du script échoue.
+async function afficherZones() {
+    try {
+        const trackers = await lireApi('/ar/trackers');
+        elements.zones.replaceChildren(...trackers.map(creerLienZone));
+        // Sur téléphone la rangée défile : on amène la zone affichée dans le champ, sans bouger la page
+        const courant = elements.zones.querySelector('[aria-current]');
+        if (courant) elements.zones.scrollLeft = courant.offsetLeft - elements.zones.offsetLeft - 8;
+    } catch (erreur) {
+        console.warn('Liste des zones illisible :', erreur.message); // la zone affichée reste lisible
+    }
+}
+
+function creerLienZone(tracker) {
+    const lien = document.createElement('a');
+    lien.href = '?zone=' + encodeURIComponent(tracker.slug);
+    lien.textContent = tracker.name.split('·')[0].trim(); // "T04 · Sud centre-est" devient "T04"
+    lien.title = tracker.name;
+    if (tracker.slug === ZONE) lien.setAttribute('aria-current', 'page');
+    return lien;
+}
+
 // 0 devient "01" : le même numéro sur la fiche et sur l'île
 function numeroPlanche(index) {
     return String(index + 1).padStart(2, '0');
@@ -282,5 +319,6 @@ window.addEventListener('resize', () => {
 document.querySelector('#voir-mesures').addEventListener('click', () => {
     document.querySelector('.section-fiches').scrollIntoView({ behavior: dureeAnimation() ? 'smooth' : 'auto' });
 });
+afficherZones();
 actualiser();
 setInterval(actualiser, DELAI_RAFRAICHISSEMENT);

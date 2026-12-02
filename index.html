@@ -23,6 +23,8 @@
 
     <header class="entete">
         <h1><span id="zone">Chargement…</span> <span class="surtitre">Herbier connecté · <span id="numero">T10</span> · Jardin de l'IUT de Béziers</span></h1>
+        <!-- Les 10 zones du jardin, remplies par dashboard.js : la zone affichée porte aria-current -->
+        <nav id="zones" class="zones" aria-label="Zones du jardin"></nav>
         <!-- Le verdict n'apparaît qu'en cas de souci (dashboard.js) -->
         <div class="statut">
             <p id="verdict" class="verdict" aria-live="polite" hidden></p>

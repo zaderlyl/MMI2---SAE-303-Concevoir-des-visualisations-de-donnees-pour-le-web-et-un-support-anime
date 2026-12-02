@@ -33,6 +33,10 @@ const TONS_OMBRAGE = [125, 200, 255]; // trois paliers de lumière, comme des ap
 
 const COULEUR_GIVRE = new THREE.Color('#ffffff');
 
+// La forme générique : son nom est celui que classeEspece (commun.js) donne aux espèces inconnues
+const NOM_GENERIQUE = 'generique';
+const TEINTES_GENERIQUE = ['#6f8f4e', '#86a45c', '#5a7841'].map((teinte) => new THREE.Color(teinte));
+
 // Les couleurs viennent de style.css : une seule source pour la page et l'île
 const couleurCss = (nom) => new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue(nom).trim());
 const LUMIERE = couleurCss('--lumiere');
@@ -59,6 +63,7 @@ let herbe = []; // pour chaque sommet de l'île : est-ce de l'herbe ?
 let sphereMassif = null;
 const originaux = new Map(); // nom de l'objet ("ciste"…) → l'objet du modèle
 const copies = new Map(); // "ciste#1" → la copie créée pour le deuxième Ciste
+const emplacements = []; // [x, z] des places de l'île : celles des plantes de Lilian, puis les places libres
 let objetsParCode = new Map(); // code du plant → son objet 3D
 let zonesTactiles = []; // les boîtes invisibles que le rayon du toucher interroge
 let codeCadre = null; // la plante cadrée, ou null pour le massif
@@ -108,6 +113,8 @@ function preparerModele(racine) {
 
     ile = racine.getObjectByName('ile');
     if (!ile) throw new Error('objet "ile" absent du modèle');
+    // Ajoutée avant le reste de la préparation : elle sera traitée comme les plantes de Lilian
+    ile.parent.add(creerPlanteGenerique(racine));
     racine.traverse((objet) => {
         if (objet.isMesh) calculerNormalesPlates(objet);
     });
@@ -131,6 +138,14 @@ function preparerModele(racine) {
         originaux.set(objet.name, objet);
     });
 
+    // Les places où poser un plant : celle de chaque plante de Lilian, puis les emplacements libres (commun.js)
+    for (const objet of plantes) {
+        if (objet.name === NOM_GENERIQUE) continue;
+        objet.userData.placeModele = emplacements.length;
+        emplacements.push([objet.position.x, objet.position.z]);
+    }
+    emplacements.push(...EMPLACEMENTS_COPIES);
+
     // Le trait de l'île, ajouté seulement maintenant : traverse() l'aurait pris pour une plante
     ile.add(creerAretes(ile.geometry), creerContour(ile.geometry));
 
@@ -143,6 +158,37 @@ function preparerModele(racine) {
 }
 
 
+
+// La forme d'attente des espèces que Lilian n'a pas encore modélisées (Scabieuse, Sauges, Menthe…) :
+// un buisson à facettes, de la taille moyenne des plantes du modèle, en trois verts posés face par face.
+// Quand le modèle de l'espèce arrivera, il prendra sa place sans changer ce code.
+function creerPlanteGenerique(racine) {
+    const tailles = [];
+    racine.traverse((objet) => {
+        if (!objet.isMesh || objet === ile || objet.name === 'nappe' || DECORS_ETAT.includes(objet.name)) return;
+        objet.geometry.computeBoundingBox();
+        tailles.push(objet.geometry.boundingBox.getSize(new THREE.Vector3()));
+    });
+    const moyenne = (axe) => tailles.length ? tailles.reduce((somme, taille) => somme + taille[axe], 0) / tailles.length : 0.3;
+    const largeur = (moyenne('x') + moyenne('z')) / 2 * 0.7;
+    const hauteur = moyenne('y') * 0.7;
+
+    // 20 facettes : assez pour le low-poly. Elle est déjà « non indexée » : chaque face a ses propres sommets
+    const geometrie = new THREE.IcosahedronGeometry(0.5, 0);
+    geometrie.scale(largeur, hauteur, largeur);
+    geometrie.translate(0, hauteur / 2, 0); // le pied au sol, comme les plantes après poserSurSaBase
+
+    const couleurs = new Float32Array(geometrie.getAttribute('position').count * 3);
+    for (let sommet = 0; sommet < couleurs.length / 3; sommet++) {
+        const face = Math.floor(sommet / 3); // les trois sommets d'une face ont la même couleur : un aplat
+        TEINTES_GENERIQUE[face % TEINTES_GENERIQUE.length].toArray(couleurs, sommet * 3);
+    }
+    geometrie.setAttribute('color', new THREE.BufferAttribute(couleurs, 3));
+
+    const objet = new THREE.Mesh(geometrie, new THREE.MeshBasicMaterial());
+    objet.name = NOM_GENERIQUE;
+    return objet;
+}
 
 // On recolore les sommets à chaque état : on garde à côté les couleurs de Lilian, accordées à la planche
 function garderCouleursOrigine(objet) {
@@ -398,23 +444,42 @@ function dessiner(plants, mesures) {
     }
 }
 
-// Chaque plant prend l'objet de son espèce, reconnue par son nom scientifique (la même règle que l'île SVG)
+// Chaque plant prend l'objet de son espèce, reconnue par son nom scientifique (la même règle que l'île SVG).
+// Une espèce sans modèle prend la forme générique : tous les plants de la zone sont sur l'île.
 function associerPlants(plants) {
     const exemplairesPris = new Map(); // nom de l'objet → nombre de plants qui l'utilisent déjà
-    const associations = [];
-    for (const plant of plants) {
-        const nom = choisirSilhouette(plant).classe;
-        if (!originaux.has(nom)) continue; // espèce sans modèle 3D : le plant reste dans les fiches
+    const associations = plants.map((plant) => {
+        const classe = choisirSilhouette(plant).classe;
+        const nom = originaux.has(classe) ? classe : NOM_GENERIQUE;
         const rang = exemplairesPris.get(nom) || 0;
         exemplairesPris.set(nom, rang + 1);
-        associations.push({ plant, objet: exemplaire(nom, rang) });
-    }
+        return { plant, objet: exemplaire(nom, rang) };
+    });
+    placerSurIle(associations.map(({ objet }) => objet));
     return associations;
+}
+
+// Une plante de Lilian reste à sa place dans le modèle. Les copies et les formes génériques prennent
+// les places restées libres : celles des plantes absentes de la zone, puis les emplacements de commun.js.
+function placerSurIle(objets) {
+    const occupees = new Set(objets.map((objet) => objet.userData.placeModele).filter((place) => place !== undefined));
+    const libres = emplacements.filter((_, place) => !occupees.has(place));
+    for (const objet of objets) {
+        if (objet.userData.placeModele !== undefined) continue;
+        const place = libres.shift();
+        if (!place) {
+            console.warn('Plus de place libre sur l\'île pour un plant de cette zone.');
+            continue;
+        }
+        const [x, z] = place;
+        objet.position.set(x, hauteurDuSol(x, z, objet.parent), z);
+    }
 }
 
 // Le 1er plant prend l'objet "ciste", le 2e prend "ciste-2" si Lilian l'a modélisé, sinon une copie
 function exemplaire(nom, rang) {
     if (rang === 0) return originaux.get(nom);
+    if (nom === NOM_GENERIQUE) return copieDe(nom, rang);
     return originaux.get(nom + '-' + (rang + 1)) || copieDe(nom, rang);
 }
 
@@ -431,11 +496,10 @@ function copieDe(nom, rang) {
         gouttes: copie.getObjectByName('gouttes'),
         inclinaisonVoulue: 0,
         grossissement: 0,
+        placeModele: undefined, // une copie n'a pas de place dans le modèle : placerSurIle lui en donne une
     };
     copie.userData.zone.userData = {};
 
-    const [x, z] = EMPLACEMENTS_COPIES[copies.size % EMPLACEMENTS_COPIES.length];
-    copie.position.set(x, hauteurDuSol(x, z, original.parent), z);
     copie.scale.setScalar(ECHELLE_COPIE);
     copie.userData.echelleBase = ECHELLE_COPIE;
     copie.rotation.y = 1.3 + copies.size; // tournée : on ne voit pas tout de suite que c'est la même plante

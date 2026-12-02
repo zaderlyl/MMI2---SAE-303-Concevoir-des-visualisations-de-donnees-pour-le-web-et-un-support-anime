@@ -21,7 +21,11 @@ async function lireApi(chemin) {
     // AbortSignal.timeout manque aux vieux téléphones : on lit alors sans limite plutôt que de planter
     const signal = AbortSignal.timeout ? AbortSignal.timeout(DELAI_MAX_API) : undefined;
     const reponse = await fetch(API + chemin, { signal });
-    if (!reponse.ok) throw new Error(chemin + ' a répondu ' + reponse.status);
+    if (!reponse.ok) {
+        const erreur = new Error(chemin + ' a répondu ' + reponse.status);
+        erreur.statut = reponse.status; // 404 : ce qu'on demande n'existe pas, ce n'est pas une panne
+        throw erreur;
+    }
     const json = await reponse.json();
     return json.data;
 }
