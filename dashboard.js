@@ -32,6 +32,7 @@ function lireZoneDemandee() {
 }
 
 let zoneInconnue = false; // l'API a répondu 404 : la zone de l'adresse n'existe pas
+let apiSaturee = false; // l'API a répondu 429 : trop de requêtes depuis notre réseau (120 par minute)
 let donnees = null; // la dernière lecture réussie : { tracker, plants, meteo, historique }
 let derniereMiseAJour = null; // l'heure de cette lecture
 let apiEnPanne = false;
@@ -57,8 +58,9 @@ async function lireSol() {
     // Le try ne protège que la lecture de l'API : c'est la seule panne qu'on sait expliquer à l'écran.
     // Une erreur d'affichage reste visible dans la console au lieu d'être déguisée en « API injoignable ».
     try {
-        const tracker = await lireApi('/ar/trackers/' + ZONE);
-        const plants = await lirePlants(tracker.plants);
+        // La liste des plants de la zone ne change pas pendant la visite : lue une fois, gardée pour la session
+        const tracker = await lireApiGardee('/ar/trackers/' + ZONE);
+        const plants = await lirePlantsParSonde(tracker.plants);
         donnees = { ...donnees, tracker, plants };
         derniereMiseAJour = new Date();
         apiEnPanne = false;
@@ -66,6 +68,7 @@ async function lireSol() {
         console.warn('API injoignable :', erreur.message);
         apiEnPanne = true;
         zoneInconnue = erreur.statut === 404;
+        apiSaturee = erreur.statut === 429;
     }
 }
 
@@ -193,8 +196,8 @@ function formaterAge(dateIso) {
 // L'API ne répond pas : on le dit, et on garde les dernières valeurs si on en a
 function afficherPanne(avecValeurs) {
     if (avecValeurs) {
-        definirAlerte('Connexion à l\'API perdue. Valeurs de ' + formaterHeure(derniereMiseAJour.toISOString())
-            + ', nouvel essai dans une minute.');
+        definirAlerte((apiSaturee ? 'L\'API du jardin est saturée.' : 'Connexion à l\'API perdue.')
+            + ' Valeurs de ' + formaterHeure(derniereMiseAJour.toISOString()) + ', nouvel essai dans une minute.');
         return;
     }
     document.body.dataset.etat = 'unknown';
@@ -206,9 +209,11 @@ function afficherPanne(avecValeurs) {
     elements.etatSol.textContent = LIBELLES_ETAT.unknown;
     elements.temperature.textContent = '—';
     elements.humiditeSemaine.textContent = '—';
-    definirAlerte(zoneInconnue
-        ? 'La zone « ' + ZONE + ' » n\'existe pas. Choisissez une zone dans la liste en haut de la page.'
-        : 'Impossible de joindre l\'API du jardin. Nouvel essai dans une minute.');
+    let message = 'Impossible de joindre l\'API du jardin. Nouvel essai dans une minute.';
+    if (zoneInconnue) message = 'La zone « ' + ZONE + ' » n\'existe pas. Choisissez une zone dans la liste en haut de la page.';
+    // L'API accepte 120 requêtes par minute pour tout le réseau (toute la salle) : elle se libère seule
+    if (apiSaturee) message = 'L\'API du jardin reçoit trop de demandes en ce moment. Nouvel essai dans une minute.';
+    definirAlerte(message);
     dessinerGoutte(elements.goutteSol, null, null);
     afficherSemaine(null, null);
     afficherMeteo(null);
@@ -281,7 +286,7 @@ function dessinerVignette(svg, plant) {
 // la page sur la zone choisie, et marchent même si le reste du script échoue.
 async function afficherZones() {
     try {
-        const trackers = await lireApi('/ar/trackers');
+        const trackers = await lireApiGardee('/ar/trackers');
         elements.zones.replaceChildren(...trackers.map(creerLienZone));
         // Sur téléphone la rangée défile : on amène la zone affichée dans le champ, sans bouger la page
         const courant = elements.zones.querySelector('[aria-current]');

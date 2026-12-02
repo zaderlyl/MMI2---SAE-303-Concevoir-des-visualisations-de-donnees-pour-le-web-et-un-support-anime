@@ -1,6 +1,6 @@
 // L'île 3D du dashboard : le modèle low-poly de Lilian, rendu avec three.js.
 // C'est un module ES (pour importer three.js) : il s'exécute après les scripts classiques
-// et réutilise leurs fonctions (choisirSilhouette, etatDuPlant, adoucir, remplacerVueIle…).
+// et réutilise leurs fonctions (classeEspece, etatDuPlant, adoucir, remplacerVueIle…).
 // Si WebGL manque ou si le modèle ne se charge pas, il ne fait rien : l'île SVG reste affichée.
 
 import * as THREE from 'three';
@@ -10,6 +10,9 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Version allégée du modèle de Lilian (7-ile-complete-water.glb), voir assets/low-poly/README.md
 const FICHIER_MODELE = 'assets/low-poly/ile-web.glb';
+// Les variantes de plantes que Lilian dépose à côté, une par fichier, listées par espèce dans ce manifeste
+const DOSSIER_MODELES = 'assets/low-poly/';
+const FICHIER_VARIANTES = DOSSIER_MODELES + 'modeles.json';
 
 // Vue de départ : trois-quarts, depuis l'avant-droite et au-dessus
 const DIRECTION_CAMERA = new THREE.Vector3(1, 0.95, 1.6).normalize();
@@ -64,6 +67,10 @@ let sphereMassif = null;
 const originaux = new Map(); // nom de l'objet ("ciste"…) → l'objet du modèle
 const copies = new Map(); // "ciste#1" → la copie créée pour le deuxième Ciste
 const emplacements = []; // [x, z] des places de l'île : celles des plantes de Lilian, puis les places libres
+let manifeste = {}; // classe de l'espèce ("scabieuse") → fichiers .glb de ses variantes, lu dans modeles.json
+const chargements = new Set(); // les fichiers de variantes déjà demandés : on ne les charge qu'une fois
+let matiereGravure = null; // la matière commune à l'île et aux plantes, réutilisée pour les variantes
+let derniereVue = null; // { plants, mesures } du dernier dessin : on redessine quand une variante arrive
 let objetsParCode = new Map(); // code du plant → son objet 3D
 let zonesTactiles = []; // les boîtes invisibles que le rayon du toucher interroge
 let codeCadre = null; // la plante cadrée, ou null pour le massif
@@ -82,7 +89,9 @@ const EPAISSEUR_SURLIGNAGE = 2.6; // le contour éclairé, en pixels
 async function demarrer() {
     if (!webglDisponible()) return;
     try {
-        const gltf = await new GLTFLoader().loadAsync(FICHIER_MODELE);
+        // Le manifeste est lu en même temps que l'île : il ne retarde pas son arrivée
+        const [gltf, variantes] = await Promise.all([new GLTFLoader().loadAsync(FICHIER_MODELE), lireManifeste()]);
+        manifeste = variantes;
         preparerModele(gltf.scene);
         installerRendu();
     } catch (erreur) {
@@ -129,14 +138,7 @@ function preparerModele(racine) {
     racine.traverse((objet) => {
         if (objet.isMesh && objet !== ile && objet !== nappe && !DECORS_ETAT.includes(objet.name)) plantes.push(objet);
     });
-    plantes.forEach((objet) => {
-        garderCouleursOrigine(objet);
-        poserSurSaBase(objet);
-        equiperPlante(objet);
-        objet.add(creerContour(objet.geometry));
-        objet.visible = false; // affichée seulement si un plant de l'API lui correspond
-        originaux.set(objet.name, objet);
-    });
+    plantes.forEach(preparerPlante);
 
     // Les places où poser un plant : celle de chaque plante de Lilian, puis les emplacements libres (commun.js)
     for (const objet of plantes) {
@@ -150,14 +152,74 @@ function preparerModele(racine) {
     ile.add(creerAretes(ile.geometry), creerContour(ile.geometry));
 
     // Une seule matière pour tout le modèle, à la place de celle du GLB
-    const matiere = creerMatiereGravure();
-    for (const objet of [ile, ...plantes]) objet.material = matiere;
+    matiereGravure = creerMatiereGravure();
+    for (const objet of [ile, ...plantes]) objet.material = matiereGravure;
 
     const boite = new THREE.Box3().setFromObject(modele);
     sphereMassif = boite.getBoundingSphere(new THREE.Sphere());
 }
 
 
+
+// Une plante prête à servir : ses couleurs d'origine gardées, son pied au sol, sa zone tactile, ses gouttes
+// et son contour. Le même traitement pour les plantes du modèle de l'île et pour les variantes chargées ensuite.
+function preparerPlante(objet) {
+    garderCouleursOrigine(objet);
+    poserSurSaBase(objet);
+    equiperPlante(objet);
+    objet.add(creerContour(objet.geometry));
+    objet.visible = false; // affichée seulement si un plant de l'API lui correspond
+    originaux.set(objet.name, objet);
+}
+
+// ---------- Les variantes de Lilian (un .glb par variante) ----------
+
+// modeles.json : { "scabieuse": ["scabieuse-1.glb", "scabieuse-2.glb"], … }. Absent ou illisible :
+// pas de variante, l'île garde ses plantes et la forme générique.
+async function lireManifeste() {
+    try {
+        const reponse = await fetch(FICHIER_VARIANTES);
+        if (!reponse.ok) throw new Error(FICHIER_VARIANTES + ' a répondu ' + reponse.status);
+        return await reponse.json();
+    } catch (erreur) {
+        console.warn('Pas de variantes de plantes :', erreur.message);
+        return {};
+    }
+}
+
+// Seulement les variantes des espèces de la zone affichée, et une seule fois chacune
+function chargerVariantes(plants) {
+    for (const classe of new Set(plants.map(classeEspece))) {
+        for (const fichier of manifeste[classe] || []) {
+            if (chargements.has(fichier)) continue;
+            chargements.add(fichier);
+            chargerVariante(fichier);
+        }
+    }
+}
+
+// L'objet chargé est nommé d'après son fichier complet ("ciste-2.glb") : l'île a déjà un objet "ciste-2",
+// le nom de fichier évite qu'une variante de Lilian soit confondue avec lui
+async function chargerVariante(fichier) {
+    const nom = fichier;
+    try {
+        const gltf = await new GLTFLoader().loadAsync(DOSSIER_MODELES + fichier);
+        let objet = null;
+        gltf.scene.traverse((enfant) => {
+            if (!objet && enfant.isMesh) objet = enfant; // la première forme du fichier : une plante par fichier
+        });
+        if (!objet) throw new Error('aucune forme dans le fichier');
+        objet.name = nom;
+        ile.parent.add(objet); // à côté des plantes de l'île, dans le même repère
+        calculerNormalesPlates(objet);
+        preparerPlante(objet);
+        objet.material = matiereGravure;
+        // La variante remplace aussitôt la forme générique, sans attendre le prochain rafraîchissement
+        if (derniereVue) dessiner(derniereVue.plants, derniereVue.mesures);
+    } catch (erreur) {
+        console.warn('Variante ' + fichier + ' illisible, la forme générique reste :', erreur.message);
+    }
+}
 
 // La forme d'attente des espèces que Lilian n'a pas encore modélisées (Scabieuse, Sauges, Menthe…) :
 // un buisson à facettes, de la taille moyenne des plantes du modèle, en trois verts posés face par face.
@@ -421,6 +483,8 @@ function mettreEnAvant(objet, survolee, mouvement) {
 // ---------- Dessiner les données (appelé à chaque rafraîchissement) ----------
 
 function dessiner(plants, mesures) {
+    derniereVue = { plants, mesures };
+    chargerVariantes(plants); // en tâche de fond : chaque variante arrivée redessine l'île
     canvas.dataset.etat = mesures.etat;
     colorerIle(mesures);
     reglerNappe(nappe, mesures.humidite);
@@ -444,19 +508,44 @@ function dessiner(plants, mesures) {
     }
 }
 
-// Chaque plant prend l'objet de son espèce, reconnue par son nom scientifique (la même règle que l'île SVG).
+// Chaque plant prend la forme de son espèce, reconnue par son nom scientifique (classeEspece, commun.js).
 // Une espèce sans modèle prend la forme générique : tous les plants de la zone sont sur l'île.
 function associerPlants(plants) {
     const exemplairesPris = new Map(); // nom de l'objet → nombre de plants qui l'utilisent déjà
     const associations = plants.map((plant) => {
-        const classe = choisirSilhouette(plant).classe;
-        const nom = originaux.has(classe) ? classe : NOM_GENERIQUE;
+        const { nom, varie } = formeDuPlant(plant);
         const rang = exemplairesPris.get(nom) || 0;
         exemplairesPris.set(nom, rang + 1);
-        return { plant, objet: exemplaire(nom, rang) };
+        return { plant, objet: exemplaire(nom, rang, varie) };
     });
     placerSurIle(associations.map(({ objet }) => objet));
     return associations;
+}
+
+// La forme d'un plant. Plusieurs variantes chargées : on en tire une d'après son code, toujours la même
+// pour le même plant. Une seule : c'est elle. Aucune : la forme générique.
+// Les plants de notre zone (T10) gardent les plantes de l'île, celles de la RA : pas de tirage pour eux.
+function formeDuPlant(plant) {
+    const classe = classeEspece(plant);
+    const deNotreZone = plant.tracker && plant.tracker.slug === MON_TRACKER;
+    const choix = deNotreZone && originaux.has(classe) ? [classe] : variantesDisponibles(classe);
+    if (choix.length > 1) return { nom: choix[empreinte(plant.code) % choix.length], varie: true };
+    if (choix.length === 1) return { nom: choix[0], varie: false };
+    return { nom: NOM_GENERIQUE, varie: false };
+}
+
+// Le modèle de l'île compte comme première variante ("ciste"), puis les fichiers du manifeste déjà arrivés,
+// dans l'ordre du manifeste : l'ordre d'arrivée des fichiers ne change pas le tirage.
+function variantesDisponibles(classe) {
+    const fichiers = (manifeste[classe] || []).filter((fichier) => originaux.has(fichier)); // ceux déjà arrivés
+    return originaux.has(classe) ? [classe, ...fichiers] : fichiers;
+}
+
+// Un nombre tiré du code du plant ("LOM-03") : le même à chaque visite, différent d'un plant à l'autre
+function empreinte(code) {
+    let resultat = 0;
+    for (const lettre of code) resultat = (resultat * 31 + lettre.charCodeAt(0)) >>> 0; // >>> 0 : reste un entier positif
+    return resultat;
 }
 
 // Une plante de Lilian reste à sa place dans le modèle. Les copies et les formes génériques prennent
@@ -476,10 +565,11 @@ function placerSurIle(objets) {
     }
 }
 
-// Le 1er plant prend l'objet "ciste", le 2e prend "ciste-2" si Lilian l'a modélisé, sinon une copie
-function exemplaire(nom, rang) {
+// Le 1er plant prend l'objet "ciste", le 2e prend "ciste-2" si Lilian l'a modélisé, sinon une copie.
+// Avec des variantes, "ciste-2" est déjà une variante qu'un autre plant peut tirer : on copie toujours.
+function exemplaire(nom, rang, varie) {
     if (rang === 0) return originaux.get(nom);
-    if (nom === NOM_GENERIQUE) return copieDe(nom, rang);
+    if (nom === NOM_GENERIQUE || varie) return copieDe(nom, rang);
     return originaux.get(nom + '-' + (rang + 1)) || copieDe(nom, rang);
 }
 
