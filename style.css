@@ -853,6 +853,9 @@ body {
 .fleche-droite { right: 12px; }
 /* Même survol que « Voir en AR » : le vert passe à la couleur terre */
 .fleche-zone:hover, .fleche-zone:focus-visible { background: var(--terre); border-color: var(--terre); }
+/* Satoshi dessine ‹ › bas dans sa ligne : une marge en bas remonte le caractère de la moitié de cette marge.
+   0,19 em est réglé en mesurant les pixels de la capture (écart restant < 1 px). En em, il suit la taille. */
+.fleche-zone, .vp-fleche { padding: 0 0 0.19em; }
 .en-focus .fleche-zone { opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; }
 
 /* ---------- L'île SVG (solution de secours) ---------- */
