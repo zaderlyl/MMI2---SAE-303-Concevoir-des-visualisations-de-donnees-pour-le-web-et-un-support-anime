@@ -3,16 +3,18 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Herbier connecté · T10 Nord-est</title>
+    <title>Jardin connecté · T10 Nord-est</title>
     <meta name="description" content="Les mesures du sol du jardin de l'IUT de Béziers en direct : humidité, température, météo et plants, zone par zone.">
     <meta name="theme-color" content="#191919">
-    <!-- L'aperçu quand le lien est partagé (pas d'image pour l'instant : elle viendra avec le logo) -->
+    <!-- L'aperçu quand le lien est partagé -->
     <meta property="og:type" content="website">
     <meta property="og:locale" content="fr_FR">
-    <meta property="og:site_name" content="Herbier connecté">
-    <meta property="og:title" content="Herbier connecté · Jardin de l'IUT de Béziers">
+    <meta property="og:site_name" content="Jardin connecté">
+    <meta property="og:title" content="Jardin connecté · IUT de Béziers">
     <meta property="og:description" content="Les mesures du sol du jardin en direct : humidité, température, météo et plants, zone par zone.">
-    <link rel="icon" href="data:,">
+    <meta property="og:image" content="assets/logo.png">
+    <meta property="og:image:alt" content="Le logo du Jardin connecté : une fleur rose sur une île de terre en facettes">
+    <link rel="icon" href="assets/favicon.ico">
     <!-- Les polices sont servies par le site lui-même (dossier polices/) : plus d'appel à Google Fonts -->
     <link rel="preload" href="polices/lora.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="style.css">
@@ -30,9 +32,9 @@
 <body class="dashboard" data-etat="unknown">
 
     <header class="entete">
-        <a class="marque" href="index.html" aria-label="Herbier connecté : retour à l'accueil">
-            <img src="assets/logo.svg" alt="" width="36" height="36">
-            <span class="marque-nom">Herbier connecté</span>
+        <a class="marque" href="index.html" aria-label="Jardin connecté : retour à l'accueil">
+            <img src="assets/logo.png" alt="" width="36" height="36">
+            <span class="marque-nom">Jardin connecté</span>
         </a>
         <!-- Sur ordinateur, ce titre est lu par les lecteurs d'écran : la zone s'affiche dans le menu -->
         <h1><span id="zone">Chargement…</span></h1>
@@ -63,8 +65,8 @@
     <!-- La fenêtre « À propos » : le contexte du projet, le groupe, les sources et les outils -->
     <dialog id="a-propos" class="a-propos" aria-labelledby="a-propos-titre">
         <form method="dialog" class="a-propos-entete">
-            <img src="assets/logo.svg" alt="" width="40" height="40">
-            <h2 id="a-propos-titre">Herbier connecté</h2>
+            <img src="assets/logo.png" alt="" width="40" height="40">
+            <h2 id="a-propos-titre">Jardin connecté</h2>
             <button class="a-propos-fermer" aria-label="Fermer">×</button>
         </form>
         <p>Les mesures du sol des plantes du jardin de l'IUT de Béziers, en direct : humidité, température, météo, et un mode AR qui pose les données sur le tracker en bois. Projet de la SAÉ 3.03 « Concevoir des visualisations de données pour le web et un support animé », BUT MMI 2<sup>e</sup> année.</p>

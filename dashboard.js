@@ -303,7 +303,7 @@ function afficher() {
 function afficherEntete(tracker) {
     const morceaux = tracker.name.split('·').map((morceau) => morceau.trim());
     elements.zone.textContent = morceaux[morceaux.length - 1];
-    document.title = 'Herbier connecté · ' + tracker.name;
+    document.title = 'Jardin connecté · ' + tracker.name;
 }
 
 // Le sol maintenant : le verdict, la goutte, la température et l'île
