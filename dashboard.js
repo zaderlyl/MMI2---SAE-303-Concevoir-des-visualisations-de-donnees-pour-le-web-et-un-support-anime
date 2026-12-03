@@ -11,6 +11,7 @@ const elements = {
     humiditeSemaine: document.querySelector('#humidite-semaine'),
     tendance: document.querySelector('#tendance'),
     legendeSemaine: document.querySelector('#legende-semaine'),
+    extremesSemaine: document.querySelector('#extremes-semaine'),
     thermometre: document.querySelector('#thermometre'),
     tempVerdict: document.querySelector('#temp-verdict'),
     heure: document.querySelector('#heure'),
@@ -412,6 +413,31 @@ function afficherSemaine(semaine, zone) {
     etatSemaine.zone = zone;
     majGraphiques();
     elements.tendance.textContent = decrireTendance(semaine && semaine.humidite);
+    afficherExtremes(semaine && semaine.humidite);
+}
+
+// Le jour le plus sec et le plus humide de la semaine : une ligne chacun, vide s'il y a moins de deux mesures
+function afficherExtremes(jours) {
+    const releves = (jours || []).filter((jour) => jour.v !== null);
+    if (releves.length < 2) {
+        elements.extremesSemaine.replaceChildren();
+        return;
+    }
+    const plusSec = releves.reduce((a, b) => (b.v < a.v ? b : a));
+    const plusHumide = releves.reduce((a, b) => (b.v > a.v ? b : a));
+    // Chaque morceau dans son span : la liste est une grille, et deux textes nus voisins y fusionneraient
+    const morceau = (texte, classe) => {
+        const span = document.createElement('span');
+        if (classe) span.className = classe;
+        span.textContent = texte;
+        return span;
+    };
+    const ligne = (titre, jour) => {
+        const li = document.createElement('li');
+        li.append(morceau(titre), morceau(enFrancais(jour.v) + ' %', 'extreme-valeur'), morceau(nomDuJour(jour.t)));
+        return li;
+    };
+    elements.extremesSemaine.replaceChildren(ligne('Plus sec', plusSec), ligne('Plus humide', plusHumide));
 }
 
 // La plage où toutes les espèces sont bien : le plus haut des minimums, le plus bas des maximums
