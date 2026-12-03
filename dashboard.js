@@ -216,12 +216,37 @@ fenetreAPropos.addEventListener('click', (evenement) => {
 });
 
 // Le menu des zones : le bouton l'ouvre, un clic ailleurs, Échap ou le choix d'une zone le referment
+// À la fermeture, le menu se replie (style.css) avant d'être caché : hidden n'est remis qu'à la fin de l'animation
+const mouvementReduit = window.matchMedia('(prefers-reduced-motion: reduce)');
+
 function ouvrirMenuZones(ouvert) {
-    elements.zones.hidden = !ouvert;
+    const menu = elements.zones;
     elements.zonesBouton.setAttribute('aria-expanded', String(ouvert));
+    if (ouvert) {
+        menu.classList.remove('se-ferme'); // rouvert pendant qu'il se repliait : il se redéroule
+        menu.hidden = false;
+        return;
+    }
+    if (menu.hidden || menu.classList.contains('se-ferme')) return; // déjà fermé, ou en train de se fermer
+    // Sans animation (réglage du système), animationend n'arriverait jamais : on cache tout de suite
+    if (mouvementReduit.matches) {
+        menu.hidden = true;
+        return;
+    }
+    menu.classList.add('se-ferme');
 }
 
-elements.zonesBouton.addEventListener('click', () => ouvrirMenuZones(elements.zones.hidden));
+elements.zones.addEventListener('animationend', (evenement) => {
+    // On ignore une fin d'animation venue d'un enfant, ou arrivée après une réouverture
+    if (evenement.target !== elements.zones || !elements.zones.classList.contains('se-ferme')) return;
+    elements.zones.classList.remove('se-ferme');
+    elements.zones.hidden = true;
+});
+
+// Le bouton se fie à aria-expanded : pendant le repli, le menu est encore visible mais déjà « fermé »
+elements.zonesBouton.addEventListener('click', () => {
+    ouvrirMenuZones(elements.zonesBouton.getAttribute('aria-expanded') !== 'true');
+});
 document.addEventListener('click', (evenement) => {
     if (!evenement.target.closest('.menu-zones')) ouvrirMenuZones(false);
 });

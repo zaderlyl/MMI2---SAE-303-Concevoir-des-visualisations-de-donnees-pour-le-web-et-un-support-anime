@@ -135,6 +135,13 @@ body {
     from { clip-path: inset(0 -30px 100% -30px); opacity: 0.4; }
     to { clip-path: inset(0 -30px -40px -30px); opacity: 1; }
 }
+/* À la fermeture, il se replie vers le haut ; dashboard.js remet hidden à la fin de l'animation.
+   Placée après, cette règle l'emporte sur celle de l'ouverture (même spécificité). */
+.zones.se-ferme { animation: zones-replie 0.18s cubic-bezier(0.5, 0, 0.8, 0.4) forwards; pointer-events: none; }
+@keyframes zones-replie {
+    from { clip-path: inset(0 -30px -40px -30px); opacity: 1; }
+    to { clip-path: inset(0 -30px 100% -30px); opacity: 0.4; }
+}
 .zones a {
     position: relative;
     padding: 8px 12px 8px 26px;
