@@ -1,7 +1,8 @@
-/* ========== Polices, hébergées dans polices/ (licence SIL OFL, voir polices/README.md) ========== */
-/* DM Mono (étiquettes et petites mentions) : une déclaration par graisse, sinon --mono retombe sur la police du système */
+/* ========== Polices, hébergées dans polices/ (origines et licences : polices/README.md) ========== */
+/* DM Mono : les légendes et les chiffres (--mono). Sans ces deux déclarations, chaque appareil prendrait sa propre police à chasse fixe */
 @font-face { font-family: 'DM Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url("polices/dm-mono-400.woff2") format("woff2"); }
 @font-face { font-family: 'DM Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url("polices/dm-mono-500.woff2") format("woff2"); }
+/* Satoshi Black : les titres (--serif). Son italique est remplacé par Alpino Light (les noms latins des plantes) */
 @font-face { font-family: 'Alpino-Light'; font-style: normal; font-weight: 400 700; font-display: swap; src: url("polices/Alpino-Light.woff2") format("woff2"); }
 @font-face { font-family: 'Alpino-Regular'; font-style: normal; font-weight: 400 700; font-display: swap; src: url("polices/Alpino-Regular.woff2") format("woff2"); }
 @font-face { font-family: 'Satoshi-Black'; font-style: italic; font-weight: 400 700; font-display: swap; src: url("polices/Alpino-Light.woff2") format("woff2"); }
@@ -273,6 +274,15 @@ body {
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
 }
 .a-propos::backdrop { background: rgba(10, 12, 10, 0.7); }
+
+/* La fenêtre du QR code (« Voir en AR » sur ordinateur) : même cadre que « À propos », plus étroite */
+.fenetre-ar { width: min(380px, calc(100vw - 32px)); text-align: center; }
+.fenetre-ar .a-propos-entete { text-align: left; }
+/* Noir sur blanc, avec la marge blanche autour : un code sur fond sombre se lit mal avec beaucoup d'appareils photo */
+.qr-ar { width: 240px; margin: 4px auto 16px; border-radius: 6px; overflow: hidden; background: #fff; }
+.qr-ar svg { display: block; width: 100%; height: auto; }
+.qr-adresse { font-family: var(--mono); font-size: 0.8rem; word-break: break-all; }
+.fenetre-ar .qr-local { margin-bottom: 0; padding: 8px 10px; border: 1px solid var(--dry); border-radius: 6px; font-size: 0.82rem; color: var(--dry); text-align: left; }
 .a-propos p { margin: 0 0 14px; font-size: 0.95rem; line-height: 1.5; color: var(--texte-doux); }
 .a-propos h3 { margin: 18px 0 6px; font-size: 0.78rem; font-family: var(--mono); font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ok); }
 .a-propos .mono { font-family: var(--mono); font-size: 0.85em; color: var(--texte); }
@@ -318,7 +328,6 @@ body {
     .statut { display: flex; align-items: center; gap: 16px; margin: 0; min-width: 0; }
     .verdict { min-width: 0; padding: 6px 14px; border: 1px solid var(--bordure); border-radius: 999px; background: var(--fond); font-size: 0.88rem; font-weight: 600; }
     .lien-apropos { padding: 8px 0 8px 18px; border-left: 1px solid var(--bordure); border-radius: 0; text-decoration: none; }
-    .bouton-ar { display: none; }
 }
 
 /* ========== Le tableau : tout tient dans l'écran ========== */
@@ -728,7 +737,9 @@ body {
     background: var(--tuile);
     border: 1px solid var(--bordure);
     border-radius: 8px;
-    flex: 0 0 116px;
+    /* 116 px au minimum ; s'il reste de la place (une zone avec peu de plants, comme T05), les fiches
+       se la partagent et remplissent la bande. Trop nombreuses (vue Jardin), elles gardent 116 px et la bande défile. */
+    flex: 1 0 116px;
     scroll-snap-align: start;
     cursor: pointer;
     transition: border-color 0.2s;
@@ -1120,7 +1131,7 @@ body {
 
 /* ========== Téléphone et tablette : l'île prend tout l'écran, les mesures sont en dessous ========== */
 @media (max-width: 1099px) {
-    :root { --haut-mobile: 166px; } /* la hauteur de l'en-tête posé sur l'île, rangée des zones comprise */
+    :root { --haut-mobile: 108px; } /* la hauteur de l'en-tête posé sur l'île, rangée des zones comprise */
 
     /* L'en-tête flotte sur le haut de l'île, sur un dégradé de la couleur de la planche */
     .entete {
@@ -1143,9 +1154,11 @@ body {
     .entete h1 { flex: 1; min-width: 0; }
     .lien-apropos { padding: 7px 2px; font-size: 0.85rem; }
     .bouton-ar { padding: 6px 10px; font-size: 0.85rem; }
-    .statut { order: 3; flex-basis: 100%; margin: 0; text-align: left; }
+    /* Le verdict et la pastille « En direct » ne s'affichent plus sur petit écran : la place va à l'île.
+       Masqués seulement à l'écran : le verdict (aria-live) reste annoncé par les lecteurs d'écran. */
+    .statut { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     /* Les zones passent sous le titre, sur toute la largeur : elles défilent au doigt si l'écran est étroit */
-    .menu-zones { order: 4; }
+    .menu-zones { order: 4; flex-basis: 100%; } /* sa propre ligne : sinon il écrase le nom de la zone */
     /* L'alerte se pose en bas du premier écran, au-dessus du bouton */
     .alerte { position: absolute; right: 12px; bottom: 76px; left: 12px; z-index: 4; max-width: none; margin: 0; }
 

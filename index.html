@@ -16,8 +16,9 @@
     <meta property="og:image:alt" content="Le logo de PolyGarden : une fleur rose sur une île de terre en facettes">
     <link rel="icon" href="assets/favicon.ico">
     <!-- Les polices sont servies par le site lui-même (dossier polices/) : plus d'appel à Google Fonts -->
+    <!-- Préchargée : Satoshi-Black (--serif) est la police des titres, visible dès le header. Elle doit rester déclarée
+         dans un @font-face de style.css, sinon le navigateur signale un préchargement inutilisé -->
     <link rel="preload" href="polices/Satoshi-Black.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="polices/dm-mono-400.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="style.css">
     <!-- three.js pour l'île 3D, version 0.158.0 (la même que celle embarquée par A-Frame 1.5.0 en AR).
          Servi par le site (dossier vendor/) : si un CDN ne répond pas, l'import échouerait avec une erreur dans la console. -->
@@ -80,6 +81,18 @@
         <p class="a-propos-liens">
             <a href="https://github.com/zaderlyl/MMI2---SAE-303-Concevoir-des-visualisations-de-donnees-pour-le-web-et-un-support-anime" target="_blank" rel="noopener">Le code sur GitHub ↗</a>
         </p>
+    </dialog>
+
+    <!-- Sur ordinateur, « Voir en AR » ouvre cette fenêtre : un QR code vers la page AR, à scanner avec le téléphone (dashboard.js) -->
+    <dialog id="fenetre-ar" class="a-propos fenetre-ar" aria-labelledby="fenetre-ar-titre">
+        <form method="dialog" class="a-propos-entete">
+            <h2 id="fenetre-ar-titre">L'AR sur votre téléphone</h2>
+            <button class="a-propos-fermer" aria-label="Fermer">×</button>
+        </form>
+        <div id="qr-ar" class="qr-ar"></div>
+        <p>Scannez ce code avec l'appareil photo de votre téléphone, puis visez le tracker en bois de la zone.</p>
+        <p class="qr-adresse"><a id="lien-ar" href="ar.html"></a></p>
+        <p id="qr-local" class="qr-local" hidden>Page ouverte en local : le téléphone ne pourra pas joindre cette adresse. Le code marchera une fois le site en ligne.</p>
     </dialog>
 
     <div id="alerte" class="alerte" role="status" hidden>
@@ -283,6 +296,7 @@
     <script src="meteo.js"></script>
     <script src="widgets-meteo.js"></script>
     <script src="demo.js"></script>
+    <script src="vendor/qrcode-generator/qrcode.js"></script>
     <script src="dashboard.js"></script>
     <!-- L'île 3D remplace l'île SVG si WebGL et le modèle sont disponibles -->
     <script type="module" src="scene3d.js"></script>
