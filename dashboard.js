@@ -1,7 +1,7 @@
 // Le dashboard : lit le tracker, la météo et la semaine, remplit la page, puis recommence chaque minute
 
 const elements = {
-    numero: document.querySelector('#numero'),
+    zonesBouton: document.querySelector('#zones-bouton'),
     zone: document.querySelector('#zone'),
     verdict: document.querySelector('#verdict'),
     goutteSol: document.querySelector('#goutte-sol'),
@@ -16,6 +16,8 @@ const elements = {
     tempVerdict: document.querySelector('#temp-verdict'),
     heure: document.querySelector('#heure'),
     ageMesure: document.querySelector('#age-mesure'),
+    etatDonnees: document.querySelector('#etat-donnees'),
+    fraicheur: document.querySelector('#fraicheur'),
     alerte: document.querySelector('#alerte'),
     nombrePlants: document.querySelector('#nombre-plants'),
     fiches: document.querySelector('#fiches'),
@@ -145,7 +147,31 @@ elements.zones.addEventListener('click', (evenement) => {
     const demandee = new URL(lien.href).searchParams.get('zone');
     if (!demandee) return;
     evenement.preventDefault();
+    ouvrirMenuZones(false);
     changerDeZone(demandee, true);
+});
+
+// La fenêtre « À propos » : un <dialog> natif, qui se ferme avec Échap, le bouton × ou un clic sur le fond
+const fenetreAPropos = document.querySelector('#a-propos');
+document.querySelector('#ouvrir-apropos').addEventListener('click', () => fenetreAPropos.showModal());
+fenetreAPropos.addEventListener('click', (evenement) => {
+    if (evenement.target === fenetreAPropos) fenetreAPropos.close();
+});
+
+// Le menu des zones : le bouton l'ouvre, un clic ailleurs, Échap ou le choix d'une zone le referment
+function ouvrirMenuZones(ouvert) {
+    elements.zones.hidden = !ouvert;
+    elements.zonesBouton.setAttribute('aria-expanded', String(ouvert));
+}
+
+elements.zonesBouton.addEventListener('click', () => ouvrirMenuZones(elements.zones.hidden));
+document.addEventListener('click', (evenement) => {
+    if (!evenement.target.closest('.menu-zones')) ouvrirMenuZones(false);
+});
+document.addEventListener('keydown', (evenement) => {
+    if (evenement.key !== 'Escape' || elements.zones.hidden) return;
+    ouvrirMenuZones(false);
+    elements.zonesBouton.focus();
 });
 
 // Les flèches de part et d'autre de l'île : la zone d'avant ou d'après, dans l'ordre de la rangée
@@ -171,8 +197,12 @@ function marquerZoneCourante() {
         if (actif) lien.setAttribute('aria-current', 'page');
         else lien.removeAttribute('aria-current');
     }
+    // Le bouton porte le nom de la zone affichée : « Jardin », « T04 »…
     const courant = elements.zones.querySelector('[aria-current]');
-    if (courant) elements.zones.scrollLeft = courant.offsetLeft - elements.zones.offsetLeft - 8;
+    if (courant) {
+        elements.zonesBouton.querySelector('.zone-court').textContent = courant.dataset.court;
+        elements.zonesBouton.querySelector('.zone-long').textContent = courant.dataset.long;
+    }
 }
 
 // Pendant la lecture de la nouvelle zone, l'île plonge (scene3d.js) et les valeurs s'effacent en fondu
@@ -215,7 +245,6 @@ function afficher() {
 // "T10 · Nord-est" devient un surtitre "T10" et un grand titre "Nord-est"
 function afficherEntete(tracker) {
     const morceaux = tracker.name.split('·').map((morceau) => morceau.trim());
-    elements.numero.textContent = morceaux.length > 1 ? morceaux[0] : tracker.slug;
     elements.zone.textContent = morceaux[morceaux.length - 1];
     document.title = 'Herbier connecté · ' + tracker.name;
 }
@@ -226,8 +255,7 @@ function afficherMassif(vue) {
     const etat = etatDuMassif(plants);
     document.body.dataset.etat = etat;
     elements.verdict.textContent = composerVerdict(plants);
-    // Rien à signaler quand tout va bien : la phrase n'apparaît que s'il y a un souci
-    elements.verdict.hidden = plants.length > 0 && plants.every((plant) => etatDuPlant(plant) === 'ok');
+    elements.verdict.hidden = false; // la phrase reste visible : elle remplit le milieu du header
 
     const reference = plantDeReference(plants);
     const humidite = reference ? trouverMesure(reference, 'soil_moisture') : null;
@@ -284,11 +312,22 @@ function calculerZoneCommune(plants) {
     };
 }
 
+// L'état des données, dit en deux mots dans l'en-tête : en direct, ancienne ou hors ligne
+function definirEtatDonnees(fraicheur, libelle) {
+    elements.etatDonnees.dataset.fraicheur = fraicheur;
+    elements.etatDonnees.textContent = libelle;
+}
+
 // L'heure de la dernière mesure, et l'alerte quand quelque chose manque : la sonde, un plant ou la météo
 function afficherFraicheur(mesure, injoignables, { meteo, historiqueIncomplet }) {
     const date = mesure && mesure.t ? mesure.t : null;
     elements.heure.textContent = date ? formaterHeure(date) : '—';
     elements.ageMesure.textContent = date ? '(' + formaterAge(date) + ')' : '';
+    // Le détail n'est plus écrit dans l'en-tête : il apparaît au survol de la pastille
+    elements.fraicheur.title = date ? 'Mesuré à ' + formaterHeure(date) + ' (' + formaterAge(date) + ')' : '';
+    if (!date) definirEtatDonnees('ancienne', 'Pas de mesure');
+    else if (estAncienne(date)) definirEtatDonnees('ancienne', 'Mesure ancienne');
+    else definirEtatDonnees('direct', 'En direct');
 
     const messages = [];
     if (!date) messages.push('La sonde n\'a encore rien envoyé.');
@@ -318,6 +357,7 @@ function formaterAge(dateIso) {
 
 // L'API ne répond pas : on le dit, et on garde les dernières valeurs si on en a
 function afficherPanne(avecValeurs) {
+    definirEtatDonnees('hors-ligne', 'Hors ligne');
     if (avecValeurs) {
         definirAlerte((apiSaturee ? 'L\'API du jardin est saturée.' : 'Connexion à l\'API perdue.')
             + ' Valeurs de ' + formaterHeure(derniereMiseAJour.toISOString()) + ', nouvel essai dans une minute.');
@@ -423,8 +463,9 @@ async function afficherZones() {
 function creerLienZone(tracker) {
     const lien = document.createElement('a');
     lien.href = '?zone=' + encodeURIComponent(tracker.slug);
-    lien.textContent = tracker.name.split('·')[0].trim(); // "T04 · Sud centre-est" devient "T04"
-    lien.title = tracker.name;
+    lien.dataset.court = tracker.name.split('·')[0].trim(); // "T04 · Sud centre-est" devient "T04"
+    lien.dataset.long = tracker.slug === JARDIN ? '' : '\u00a0· ' + tracker.name.split('·').slice(1).join('·').trim(); // « · Sud centre-est »
+    lien.textContent = tracker.slug === JARDIN ? 'Tout le jardin' : tracker.name;
     return lien;
 }
 

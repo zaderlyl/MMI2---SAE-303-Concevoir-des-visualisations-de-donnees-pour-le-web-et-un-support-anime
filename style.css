@@ -63,7 +63,7 @@ body {
     white-space: nowrap;
 }
 
-/* ========== En-tête : le titre, l'état du massif, le bouton AR ========== */
+/* ========== En-tête : la marque, la zone affichée, l'état du massif ========== */
 .entete {
     display: flex;
     align-items: center;
@@ -73,50 +73,95 @@ body {
     border-bottom: 1px solid var(--bordure);
 }
 
+.marque { display: flex; flex: none; align-items: center; gap: 12px; color: var(--texte); text-decoration: none; }
+.marque img { display: block; width: 36px; height: 36px; }
+.marque-nom { font-size: 1.1rem; font-weight: 700; letter-spacing: 0.01em; }
 .entete h1 { margin: 0; font-size: 1.6rem; font-weight: 700; }
-.surtitre { margin-left: 10px; font-family: var(--mono); font-size: 0.72rem; font-weight: 400; color: var(--texte-doux); }
+.entete-droite { display: contents; }
 
-/* Les zones du jardin : des onglets dans la police du site, la zone affichée soulignée d'un trait épais.
-   « Jardin » (la vue d'ensemble, toujours en premier) est mis à part des dix zones par un filet. */
-/* min-width: 0 et overflow : sur un écran étroit, la rangée défile au lieu de pousser « Voir en AR » hors de l'écran */
-.zones { display: flex; align-items: stretch; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+/* Les zones du jardin : un bouton « Jardin » (ou la zone affichée) qui déroule la liste des dix zones.
+   La zone affichée y porte un point vert. */
+.menu-zones { position: relative; flex: none; }
+.zones-bouton {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border: 1px solid var(--bordure);
+    border-radius: 6px;
+    background: var(--tuile);
+    color: var(--texte);
+    font-family: var(--serif);
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+}
+.zones-bouton::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    margin-top: -3px;
+    border: solid var(--texte-doux);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    transition: transform 0.2s;
+}
+.zones-bouton[aria-expanded='true']::after { margin-top: 3px; transform: rotate(-135deg); }
+.zones-bouton:hover, .zones-bouton[aria-expanded='true'] { border-color: var(--ok); }
+.zones-bouton:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
+
+.zones {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    min-width: 230px;
+    max-height: 70vh;
+    padding: 6px;
+    overflow-y: auto;
+    border: 1px solid var(--bordure);
+    border-radius: 8px;
+    background: var(--tuile);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+.zones[hidden] { display: none; }
 .zones a {
-    flex: none;
     position: relative;
-    padding: 6px 6px 8px;
-    border-radius: 6px 6px 0 0;
+    padding: 8px 12px 8px 26px;
+    border-radius: 5px;
     font-family: var(--serif);
     font-size: 0.95rem;
     color: var(--texte-doux);
     text-decoration: none;
+    white-space: nowrap;
     transition: color 0.2s, background 0.2s;
 }
-.zones a::after {
+/* « Tout le jardin », la vue d'ensemble, est mis à part des dix zones par un filet */
+.zones a:first-child { margin-bottom: 7px; }
+.zones a:first-child::after {
     content: '';
     position: absolute;
     right: 8px;
-    bottom: 0;
+    bottom: -4px;
     left: 8px;
-    height: 3px;
-    border-radius: 3px;
-    background: var(--ok);
-    transform: scaleX(0);
-    transition: transform 0.25s;
-}
-.zones a:first-child { margin-right: 8px; }
-.zones a:first-child + a { margin-left: 8px; }
-.zones a:first-child::before {
-    content: '';
-    position: absolute;
-    top: 8px;
-    right: -9px;
-    bottom: 8px;
-    width: 1px;
+    height: 1px;
     background: var(--bordure);
 }
 .zones a:hover { color: var(--texte); background: color-mix(in srgb, var(--foret) 35%, transparent); }
 .zones a[aria-current='page'] { color: var(--texte); }
-.zones a[aria-current='page']::after { transform: scaleX(1); }
+.zones a[aria-current='page']::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 10px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ok);
+    transform: translateY(-50%);
+}
 .zones a:focus-visible { outline: 2px solid var(--ok); outline-offset: -2px; }
 
 /* Changer de zone (dashboard.js) : l'île plonge et remonte dans la scène 3D (scene3d.js) et s'efface
@@ -125,10 +170,10 @@ body {
 #scene canvas, #scene #ile { transition: opacity 0.3s; }
 .change-de-zone #scene canvas,
 .change-de-zone #scene #ile { opacity: 0.35; }
-#zone, #numero, #verdict, #heure, #age-mesure,
+#zone, #verdict, #heure, #age-mesure,
 .tuile-semaine > :not(.tuile-titre), .tuile-temperature > :not(.tuile-titre), .sol-corps,
 .fiches { transition: opacity 0.25s; }
-.change-de-zone :is(#zone, #numero, #verdict, #heure, #age-mesure, .sol-corps, .fiches),
+.change-de-zone :is(#zone, #verdict, #heure, #age-mesure, .sol-corps, .fiches),
 .change-de-zone :is(.tuile-semaine, .tuile-temperature) > :not(.tuile-titre) { opacity: 0; }
 
 /* Ce qui changeait de taille d'une zone à l'autre, et déplaçait la page :
@@ -140,6 +185,20 @@ body {
 .verdict { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Et « mesuré à 16:18 (il y a 3 min) » : avec un verdict court, le bloc rétrécissait et la ligne se coupait */
 .statut .etiquette { white-space: nowrap; }
+
+/* L'état des données : une pastille et deux mots, de la couleur de la fraîcheur */
+.etat-donnees { --pastille: var(--texte-doux); font-weight: 700; color: var(--pastille); }
+.etat-donnees::before {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--pastille);
+}
+.etat-donnees[data-fraicheur='direct'] { --pastille: var(--ok); }
+.etat-donnees[data-fraicheur='ancienne'] { --pastille: var(--dry); }
 
 /* L'information principale : une phrase, précédée d'un point de la couleur de l'état du massif */
 .statut { margin-left: auto; text-align: right; }
@@ -167,6 +226,82 @@ body {
     text-decoration: none;
 }
 .bouton-ar:hover, .bouton-ar:focus-visible { background: var(--terre); border-color: var(--terre); }
+
+/* « À propos » : un lien discret dans l'en-tête, qui ouvre une fenêtre */
+.lien-apropos {
+    flex: none;
+    padding: 7px 4px;
+    border: 0;
+    background: none;
+    color: var(--texte-doux);
+    font-family: var(--serif);
+    font-size: 0.9rem;
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: var(--bordure);
+    text-underline-offset: 4px;
+}
+.lien-apropos:hover, .lien-apropos:focus-visible { color: var(--texte); text-decoration-color: var(--ok); }
+.lien-apropos:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
+
+.a-propos {
+    width: min(520px, calc(100vw - 32px));
+    max-height: calc(100dvh - 48px);
+    padding: 22px 24px 20px;
+    overflow-y: auto;
+    border: 1px solid var(--bordure);
+    border-radius: 10px;
+    background: var(--tuile);
+    color: var(--texte);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+}
+.a-propos::backdrop { background: rgba(10, 12, 10, 0.7); }
+.a-propos p { margin: 0 0 14px; font-size: 0.95rem; line-height: 1.5; color: var(--texte-doux); }
+.a-propos h3 { margin: 18px 0 6px; font-size: 0.78rem; font-family: var(--mono); font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ok); }
+.a-propos .mono { font-family: var(--mono); font-size: 0.85em; color: var(--texte); }
+.a-propos a { color: var(--ok); text-underline-offset: 3px; }
+.a-propos-entete { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.a-propos-entete h2 { flex: 1; margin: 0; font-size: 1.4rem; }
+.a-propos-fermer {
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--bordure);
+    border-radius: 6px;
+    background: none;
+    color: var(--texte);
+    font-size: 1.3rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.a-propos-fermer:hover, .a-propos-fermer:focus-visible { border-color: var(--ok); outline: none; }
+.a-propos .a-propos-liens { margin: 18px 0 0; }
+
+/* ===== L'en-tête sur ordinateur : trois colonnes, la zone affichée au milieu exact =====
+   à gauche la marque, au centre le menu des zones, à droite l'état du massif et « À propos » */
+@media (min-width: 1100px) {
+    .entete {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        gap: 24px;
+        min-height: 64px;
+        padding: 0 24px;
+        background: var(--tuile);
+    }
+    /* Le titre reste pour les lecteurs d'écran ; à l'écran, la zone est dans le menu */
+    .entete h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; flex: none; }
+    .marque { justify-self: start; }
+
+    .menu-zones { justify-self: center; }
+    .zones-bouton { padding: 9px 18px; border-radius: 8px; background: var(--fond); font-size: 1.05rem; font-weight: 700; }
+    .zone-long { margin-left: -4px; font-weight: 400; color: var(--texte-doux); }
+    .zones { left: 50%; transform: translateX(-50%); min-width: 270px; }
+
+    .entete-droite { display: flex; align-items: center; justify-self: end; gap: 18px; min-width: 0; }
+    .statut { display: flex; align-items: center; gap: 16px; margin: 0; min-width: 0; }
+    .verdict { padding: 6px 14px; border: 1px solid var(--bordure); border-radius: 999px; background: var(--fond); font-size: 0.88rem; font-weight: 600; }
+    .lien-apropos { padding: 8px 0 8px 18px; border-left: 1px solid var(--bordure); border-radius: 0; text-decoration: none; }
+    .bouton-ar { display: none; }
+}
 
 /* ========== Le tableau : tout tient dans l'écran ========== */
 .tableau {
@@ -878,10 +1013,15 @@ body {
         background: linear-gradient(var(--tuile-scene) 55%, transparent);
     }
     .entete h1 { font-size: 1.5rem; }
-    .surtitre { display: none; }
+    .marque-nom, .zone-long { display: none; }
+    /* Une seule rangée : logo, zone, « À propos », bouton AR */
+    .entete { flex-wrap: wrap; justify-content: flex-start; gap: 4px 10px; }
+    .entete h1 { flex: 1; min-width: 0; }
+    .lien-apropos { padding: 7px 2px; font-size: 0.85rem; }
+    .bouton-ar { padding: 6px 10px; font-size: 0.85rem; }
     .statut { order: 3; flex-basis: 100%; margin: 0; text-align: left; }
     /* Les zones passent sous le titre, sur toute la largeur : elles défilent au doigt si l'écran est étroit */
-    .zones { order: 4; flex-basis: 100%; overflow-x: auto; scrollbar-width: none; }
+    .menu-zones { order: 4; }
     /* L'alerte se pose en bas du premier écran, au-dessus du bouton */
     .alerte { position: absolute; right: 12px; bottom: 76px; left: 12px; z-index: 4; max-width: none; margin: 0; }
 
