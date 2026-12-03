@@ -10,11 +10,9 @@ const elements = {
     temperature: document.querySelector('#temperature'),
     humiditeSemaine: document.querySelector('#humidite-semaine'),
     tendance: document.querySelector('#tendance'),
-    relief: document.querySelector('#relief'),
+    anneauHumidite: document.querySelector('#anneau-humidite'),
     legendeSemaine: document.querySelector('#legende-semaine'),
-    tempPoint: document.querySelector('#temp-point'),
-    tempMinSemaine: document.querySelector('#temp-min-semaine'),
-    tempMaxSemaine: document.querySelector('#temp-max-semaine'),
+    anneauTemperature: document.querySelector('#anneau-temperature'),
     tempVerdict: document.querySelector('#temp-verdict'),
     heure: document.querySelector('#heure'),
     ageMesure: document.querySelector('#age-mesure'),
@@ -241,8 +239,9 @@ function afficherMassif(vue) {
     elements.zoneCommune.textContent = zone ? 'Zone idéale ' + zone.min + ' à ' + zone.max + '\u00a0%' : '';
     elements.humiditeSemaine.textContent = formaterValeur(humidite, 1);
     elements.temperature.textContent = formaterValeur(temperature, 1);
-    radarEtat.actuelle = temperature ? temperature.v : null;
-    majTemperature();
+    etatSemaine.humiditeActuelle = humidite ? humidite.v : null;
+    etatSemaine.temperatureActuelle = temperature ? temperature.v : null;
+    majAnneaux();
 
     afficherFraicheur(humidite, plants.filter((plant) => plant.injoignable), vue);
     dessinerVueIle(plants, {
@@ -253,25 +252,25 @@ function afficherMassif(vue) {
     });
 }
 
-// Le radar a besoin de deux lectures : la semaine et la mesure du moment. Il se redessine quand l'une des deux arrive.
-const radarEtat = { jours: undefined, actuelle: null };
+// Les anneaux ont besoin de deux lectures : la semaine (l'historique) et la mesure du moment (le massif).
+// Elles arrivent séparément : chacune met à jour sa part de l'état, puis les deux anneaux se redessinent.
+// La semaine vaut undefined tant qu'on lit, null si la lecture a échoué : les anneaux disent lequel.
+const etatSemaine = { humidite: undefined, temperature: undefined, zone: null, humiditeActuelle: null, temperatureActuelle: null };
 
-function majTemperature() {
-    const situation = situerTemperature(radarEtat.jours, radarEtat.actuelle);
-    elements.tempPoint.hidden = !situation;
+function majAnneaux() {
+    const etat = etatSemaine;
+    const situation = situerTemperature(etat.temperature, etat.temperatureActuelle);
     elements.tempVerdict.dataset.situation = situation ? situation.classe : '';
-    elements.tempVerdict.textContent = situation ? situation.verdict
-        : radarEtat.jours === undefined ? 'Lecture de l\'historique…' : 'Pas de comparaison possible';
-    elements.tempMinSemaine.textContent = situation ? enFrancais(situation.min) + '°' : '—';
-    elements.tempMaxSemaine.textContent = situation ? enFrancais(situation.max) + '°' : '—';
-    if (situation) elements.tempPoint.style.left = situation.position * 100 + '%';
+    elements.tempVerdict.textContent = situation ? situation.verdict : '';
+    elements.legendeSemaine.textContent = dessinerAnneauHumidite(elements.anneauHumidite, etat.humidite, etat.zone, etat.humiditeActuelle);
+    dessinerAnneauTemperature(elements.anneauTemperature, etat.temperature, etat.temperatureActuelle);
 }
 
 function afficherSemaine(semaine, zone) {
-    // semaine vaut undefined tant qu'on lit, null si la lecture a échoué : les graphiques disent lequel
-    elements.legendeSemaine.textContent = dessinerRelief(elements.relief, semaine && semaine.humidite, zone);
-    radarEtat.jours = semaine && semaine.temperature;
-    majTemperature();
+    etatSemaine.humidite = semaine && semaine.humidite;
+    etatSemaine.temperature = semaine && semaine.temperature;
+    etatSemaine.zone = zone;
+    majAnneaux();
     elements.tendance.textContent = decrireTendance(semaine && semaine.humidite);
 }
 
@@ -333,6 +332,8 @@ function afficherPanne(avecValeurs) {
     elements.etatSol.textContent = LIBELLES_ETAT.unknown;
     elements.temperature.textContent = '—';
     elements.humiditeSemaine.textContent = '—';
+    etatSemaine.humiditeActuelle = null; // en panne, les anneaux ne gardent pas une mesure périmée
+    etatSemaine.temperatureActuelle = null;
     let message = 'Impossible de joindre l\'API du jardin. Nouvel essai dans une minute.';
     if (zoneInconnue) message = 'La zone « ' + zoneAffichee + ' » n\'existe pas. Choisissez une zone dans la liste en haut de la page.';
     // L'API accepte 120 requêtes par minute pour tout le réseau (toute la salle) : elle se libère seule

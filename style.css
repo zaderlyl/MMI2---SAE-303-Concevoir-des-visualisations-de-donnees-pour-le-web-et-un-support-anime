@@ -207,55 +207,61 @@ body {
 .graphe-chiffre { fill: var(--texte); font-family: var(--mono); font-size: 8.5px; }
 .graphe-chiffre-doux { fill: var(--texte-doux); }
 
-.relief { --teinte: var(--ok); }
-.relief-dry { --teinte: var(--dry); }
-.relief-wet { --teinte: var(--wet); }
-.relief-1 { fill: color-mix(in srgb, var(--teinte) 84%, #fff); }
-.relief-2 { fill: color-mix(in srgb, var(--teinte) 88%, #000); }
-.relief-3 { fill: color-mix(in srgb, var(--teinte) 66%, #000); }
-.relief-4 { fill: color-mix(in srgb, var(--teinte) 46%, #000); }
-.relief-crete { stroke: var(--texte); stroke-width: 1.5; stroke-linecap: round; }
-.relief-point { fill: var(--tuile); stroke: var(--texte); stroke-width: 1.2; }
-.relief-jour.aujourdhui .relief-point { fill: var(--teinte); }
-.relief-jour.aujourdhui .graphe-chiffre { font-weight: 500; fill: var(--teinte); }
 #legende-semaine { min-height: 1.2em; } /* la place est réservée avant que la légende arrive */
 .zone-limite { stroke: var(--texte); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.7; }
 
-.barre-guide { stroke: var(--bordure); stroke-width: 1; }
-.temp-cle { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: var(--texte); }
-.tuile-temperature .grand-chiffre { font-size: 2.8rem; }
-.jauge-temp { margin-top: auto; }
-.jauge-piste { position: relative; display: block; height: 20px; border-radius: 10px; background: linear-gradient(90deg, var(--wet), var(--dry)); }
-.jauge-point { position: absolute; top: 50%; width: 32px; height: 32px; border: 5px solid var(--tuile); border-radius: 50%; background: var(--texte); transform: translate(-50%, -50%); }
-.jauge-bouts { display: flex; justify-content: space-between; margin-top: 12px; font-size: 1.2rem; font-weight: 700; }
-.jauge-bouts span:first-child { color: var(--wet); }
-.jauge-bouts span:last-child { color: var(--dry); }
-.temp-verdict { margin: 22px 0 auto; padding-bottom: 12px; font-size: 1.3rem; font-weight: 700; line-height: 1.3; }
-.temp-verdict[data-situation="chaud"] { color: var(--dry); }
-.temp-verdict[data-situation="frais"] { color: var(--wet); }
-.temp-verdict[data-situation="normal"] { color: var(--ok); }
-.graphe.radar { flex: 1 1 0; height: auto; min-height: 200px; }
-.radar-anneau { fill: none; stroke: var(--bordure); stroke-width: 1; }
-.radar-axe { stroke: var(--bordure); stroke-width: 1; }
-.radar-aire { stroke-width: 1.8; stroke-linejoin: round; pointer-events: none; }
-.radar-max { fill: color-mix(in srgb, var(--dry) 30%, transparent); stroke: var(--dry); }
-.radar-min { fill: color-mix(in srgb, var(--wet) 50%, transparent); stroke: var(--wet); }
-.radar-point { stroke: var(--tuile); stroke-width: 1.5; }
-.radar-max-point { fill: var(--dry); }
-.radar-min-point { fill: var(--wet); }
-.radar-jour { cursor: pointer; outline: none; }
-.radar-secteur { fill: transparent; }
-.radar-jour:hover .radar-secteur, .radar-jour:focus-visible .radar-secteur { fill: color-mix(in srgb, var(--texte) 7%, transparent); }
-.radar-jour.choisi .radar-secteur { fill: color-mix(in srgb, var(--texte) 13%, transparent); }
-.radar-jour.choisi .radar-axe { stroke: var(--texte); stroke-width: 1.5; }
-.radar-pastille { fill: var(--texte); opacity: 0; }
-.radar-jour.choisi .radar-pastille { opacity: 1; }
-.radar-nom { fill: var(--texte-doux); font-family: var(--mono); font-size: 9px; }
-.radar-jour.aujourdhui .radar-nom { fill: var(--texte); }
-.radar-jour.choisi .radar-nom { fill: var(--fond); font-weight: 500; }
-.radar-actuel { pointer-events: none; }
-.radar-actuel-halo { fill: color-mix(in srgb, var(--texte) 22%, transparent); }
-.radar-actuel-point { fill: var(--texte); stroke: var(--fond); stroke-width: 1.5; }
+/* ---------- Les anneaux (graphiques.js) : un tour complet, la valeur du moment dessus ---------- */
+.courbe-ok { --teinte: var(--ok); }
+.courbe-dry { --teinte: var(--dry); }
+.courbe-wet { --teinte: var(--wet); }
+.anneau-piste { fill: none; stroke: color-mix(in srgb, var(--texte) 9%, transparent); stroke-width: 12; }
+/* La zone idéale : une bande claire posée sur la piste, ses bornes écrites à l'extérieur */
+.anneau-zone { fill: none; stroke: color-mix(in srgb, var(--ok) 28%, transparent); stroke-width: 12; }
+.anneau-zone-texte { fill: color-mix(in srgb, var(--ok) 75%, var(--texte-doux)); }
+/* La valeur : l'arc de la couleur de l'état, une lueur, un bout rond qui porte la lumière */
+.anneau-arc {
+    fill: none;
+    stroke: var(--teinte);
+    stroke-width: 12;
+    stroke-linecap: round;
+    filter: drop-shadow(0 0 5px color-mix(in srgb, var(--teinte) 55%, transparent));
+}
+.anneau-bout { fill: var(--tuile); stroke: var(--teinte); stroke-width: 3; }
+.anneau-etat { fill: var(--teinte, var(--texte)); font-family: var(--mono); font-size: 11px; font-weight: 500; }
+.anneau-centre { fill: var(--texte); }
+
+/* La température : l'anneau éteint, la plage de la semaine allumée, un trait fin pour aujourd'hui */
+.anneau-morceau { fill: none; stroke-width: 12; stroke-linecap: butt; }
+.anneau-morceau-rond { stroke-linecap: round; }
+.anneau-fond-temperature { opacity: 0.2; }
+.anneau-plage-semaine { filter: drop-shadow(0 0 4px rgb(255 255 255 / 0.18)); }
+.anneau-plage-jour { fill: none; stroke: var(--texte); stroke-width: 3; stroke-linecap: round; opacity: 0.6; }
+.anneau-halo { fill: var(--texte); opacity: 0.22; }
+.anneau-maintenant-point { fill: var(--texte); stroke: var(--tuile); stroke-width: 3; }
+
+/* La rangée des 7 jours : un point par jour, aujourd'hui plus grand et entouré */
+.anneau-point-vide { stroke: var(--texte-doux); stroke-width: 1; stroke-dasharray: 2 2; }
+.anneau-jour.aujourdhui .anneau-point { stroke: var(--texte); stroke-width: 1.5; }
+.anneau-jour.aujourdhui .graphe-legende { fill: var(--texte); }
+.anneau-jour:hover .anneau-point { filter: brightness(1.25); }
+
+/* L'entrée (seulement quand les valeurs changent, graphiques.js) : l'anneau se remplit, les jours arrivent un à un */
+.graphe-entre .anneau-arc { stroke-dasharray: 1; animation: tracer 1.1s cubic-bezier(0.6, 0, 0.2, 1) both; }
+.graphe-entre :is(.anneau-bout, .anneau-etat, .anneau-maintenant, .anneau-plage-jour) { animation: apparaitre-doux 0.5s 0.8s both; }
+.graphe-entre .anneau-plage-semaine { animation: apparaitre-doux 0.8s 0.2s both; }
+.graphe-entre .anneau-point { animation: apparaitre-doux 0.4s calc(0.5s + var(--i) * 80ms) both; }
+@keyframes tracer {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+}
+@keyframes apparaitre-doux {
+    from { opacity: 0; }
+}
+/* La phrase qui situe la mesure du moment dans la semaine */
+.temp-verdict { min-height: 1.2em; }
+.temp-verdict[data-situation="chaud"] { color: #e6a75b; }
+.temp-verdict[data-situation="frais"] { color: #82b9de; }
+.temp-verdict[data-situation="normal"] { color: var(--texte); }
 
 /* ========== La goutte d'humidité (graphiques.js) ========== */
 .sol-corps { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; }
@@ -931,7 +937,6 @@ body {
     .fiche { flex-basis: 104px; flex-direction: column; gap: 2px; padding: 8px 4px; text-align: center; }
     .fiche-badge { white-space: normal; }
     .graphe { flex: none; height: 180px; }
-    .graphe.radar { flex: none; height: 260px; }
     #goutte-sol { height: min(190px, 46vw); }
 }
 

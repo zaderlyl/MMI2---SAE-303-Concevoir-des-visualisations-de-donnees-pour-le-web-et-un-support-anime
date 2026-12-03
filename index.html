@@ -43,19 +43,15 @@
                 <h2 class="tuile-titre">Humidité · 7 jours</h2>
                 <p class="grand-chiffre" id="humidite-semaine">—</p>
                 <p class="etiquette" id="tendance"></p>
-                <svg id="relief" class="graphe" viewBox="0 0 220 120" role="img" aria-label="Humidité du sol, moyenne de chaque jour sur 7 jours"></svg>
+                <svg id="anneau-humidite" class="graphe" viewBox="0 0 220 150" role="img" aria-label="Anneau de l'humidité du sol : la mesure du moment, la zone idéale marquée dessus, et l'état des 7 derniers jours dessous"></svg>
                 <p class="etiquette" id="legende-semaine"></p>
             </section>
 
             <section class="tuile tuile-temperature">
                 <h2 class="tuile-titre terre"><img class="picto-titre" src="assets/low-poly/picto-temperature.svg" alt="">Température du sol</h2>
                 <p class="grand-chiffre" id="temperature">—</p>
-                <p class="etiquette"><span class="temp-cle"></span>maintenant</p>
-                <div class="jauge-temp" role="img" aria-labelledby="temp-verdict">
-                    <span class="jauge-piste"><span class="jauge-point" id="temp-point"></span></span>
-                    <span class="jauge-bouts"><span id="temp-min-semaine">—</span><span id="temp-max-semaine">—</span></span>
-                </div>
-                <p class="temp-verdict" id="temp-verdict">—</p>
+                <p class="etiquette temp-verdict" id="temp-verdict"></p>
+                <svg id="anneau-temperature" class="graphe" viewBox="0 0 220 150" role="img" aria-label="Anneau de la température du sol de 0 à 32 degrés : la plage des 7 derniers jours allumée, et un point sur la mesure du moment"></svg>
             </section>
         </div>
 
