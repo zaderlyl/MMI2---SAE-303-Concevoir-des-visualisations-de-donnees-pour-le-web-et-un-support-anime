@@ -110,9 +110,11 @@ function texteSvgADroite(x, y, classe, contenu) {
     return texte;
 }
 
-// La hauteur du viewBox (large de 220) qui épouse la place laissée au graphique, pour la remplir sans déformer
-function hauteurDuGraphe(svg, minimum) {
-    const hauteur = svg.clientWidth ? Math.max(minimum, Math.round(220 * svg.clientHeight / svg.clientWidth)) : minimum;
+// La hauteur du viewBox (large de 220) qui épouse la place laissée au graphique, pour la remplir sans déformer.
+// Le maximum garde les proportions : au-delà, le dessin ne s'allonge plus, il est centré dans la place libre.
+function hauteurDuGraphe(svg, minimum, maximum = Infinity) {
+    const libre = svg.clientWidth ? Math.round(220 * svg.clientHeight / svg.clientWidth) : minimum;
+    const hauteur = Math.min(maximum, Math.max(minimum, libre));
     svg.setAttribute('viewBox', '0 0 220 ' + hauteur);
     return hauteur;
 }
@@ -183,7 +185,8 @@ const TEMPERATURE_MAX = 32; // le haut de l'échelle, en °C ; les repères de c
 const GRADUATIONS = [0, 8, 16, 24, 32];
 
 function dessinerThermometre(svg, jours, actuelle) {
-    const hauteur = hauteurDuGraphe(svg, 150);
+    // Au-delà de 300, le tube devient une ficelle : le dessin s'arrête là et se centre dans la place libre
+    const hauteur = hauteurDuGraphe(svg, 150, 300);
     const estComplet = (jour) => jour.min !== null && jour.max !== null;
     const complets = (jours || []).filter(estComplet);
     if (complets.length === 0) {
