@@ -16,7 +16,9 @@
     <meta property="og:image:alt" content="Le logo de PolyGarden : une fleur rose sur une île de terre en facettes">
     <link rel="icon" href="assets/favicon.ico">
     <!-- Les polices sont servies par le site lui-même (dossier polices/) : plus d'appel à Google Fonts -->
-    <link rel="preload" href="polices/lora.woff2" as="font" type="font/woff2" crossorigin>
+    <!-- Préchargée : Satoshi-Black (--serif) est la police des titres, visible dès le header. Elle doit rester déclarée
+         dans un @font-face de style.css, sinon le navigateur signale un préchargement inutilisé -->
+    <link rel="preload" href="polices/Satoshi-Black.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="style.css">
     <!-- three.js pour l'île 3D, version 0.158.0 (la même que celle embarquée par A-Frame 1.5.0 en AR).
          Servi par le site (dossier vendor/) : si un CDN ne répond pas, l'import échouerait avec une erreur dans la console. -->
