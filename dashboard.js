@@ -19,6 +19,7 @@ const elements = {
     etatDonnees: document.querySelector('#etat-donnees'),
     fraicheur: document.querySelector('#fraicheur'),
     alerte: document.querySelector('#alerte'),
+    alerteTexte: document.querySelector('#alerte-texte'),
     nombrePlants: document.querySelector('#nombre-plants'),
     fiches: document.querySelector('#fiches'),
     modeleFiche: document.querySelector('#modele-fiche'),
@@ -443,9 +444,12 @@ function afficherPanne(avecValeurs) {
     dessinerVueIle([], { humidite: null, temperature: null, etat: 'unknown' });
 }
 
+// « Réessayer » : relit tout de suite au lieu d'attendre la prochaine minute
+document.querySelector('#alerte-reessayer').addEventListener('click', actualiser);
+
 function definirAlerte(message) {
     // On n'écrit que si le texte change : un lecteur d'écran ne le répète pas à chaque redessin
-    if (elements.alerte.textContent !== message) elements.alerte.textContent = message;
+    if (elements.alerteTexte.textContent !== message) elements.alerteTexte.textContent = message;
     elements.alerte.hidden = !message;
 }
 

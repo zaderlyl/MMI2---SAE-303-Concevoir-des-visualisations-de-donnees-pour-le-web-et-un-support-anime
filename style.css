@@ -379,6 +379,8 @@ body {
 /* ========== La semaine du sol : humidité et températures (graphiques.js) ========== */
 .graphe { display: block; width: 100%; flex: 1 1 0; min-height: 96px; margin-top: 6px; }
 .graphe-legende { fill: var(--texte-doux); font-family: var(--mono); font-size: 9px; }
+/* Le message d'attente ou de panne d'un graphique : plus grand, car le dessin est réduit à la taille de la tuile */
+.graphe-message { font-size: 14px; text-anchor: middle; }
 .graphe-chiffre { fill: var(--texte); font-family: var(--mono); font-size: 8.5px; }
 .graphe-chiffre-doux { fill: var(--texte-doux); }
 
@@ -632,6 +634,9 @@ body {
 /* L'alerte flotte en bas à gauche, par-dessus la page : en apparaissant ou en disparaissant
    (« Historique incomplet »…), elle ne pousse plus le tableau vers le bas */
 .alerte {
+    display: flex;
+    align-items: center;
+    gap: 14px;
     position: fixed;
     left: 20px;
     bottom: 20px;
@@ -645,6 +650,21 @@ body {
     font-size: 0.9rem;
 }
 .alerte[hidden] { display: none; }
+.alerte-texte { flex: 1; margin: 0; }
+.alerte-reessayer {
+    flex: none;
+    padding: 5px 12px;
+    border: 1px solid var(--dry);
+    border-radius: 6px;
+    background: none;
+    color: var(--texte);
+    font-family: var(--serif);
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.alerte-reessayer:hover, .alerte-reessayer:focus-visible { background: color-mix(in srgb, var(--dry) 25%, transparent); }
+.alerte-reessayer:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 
 /* ========== Jauges : zone idéale et repère de la valeur ========== */
 .jauge {
