@@ -73,6 +73,8 @@ body {
     border-bottom: 1px solid var(--bordure);
 }
 
+.logo { flex: none; display: block; line-height: 0; }
+.logo img { display: block; width: 36px; height: 36px; }
 .entete h1 { margin: 0; font-size: 1.6rem; font-weight: 700; }
 .surtitre { margin-left: 10px; font-family: var(--mono); font-size: 0.72rem; font-weight: 400; color: var(--texte-doux); }
 
