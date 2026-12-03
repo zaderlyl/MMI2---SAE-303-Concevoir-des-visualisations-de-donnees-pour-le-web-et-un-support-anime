@@ -1,4 +1,4 @@
-// Les graphiques du sol, dessinés en SVG : la goutte d'humidité, les barres de la semaine et le thermomètre.
+// Les graphiques du sol, dessinés en SVG : la goutte d'humidité, la courbe de la semaine et le thermomètre.
 // creerElement vient de ile.js : il crée un élément SVG avec ses attributs.
 
 function limiter(valeur, min, max) {
@@ -98,12 +98,12 @@ function dessinerGoutte(svg, mesure, zone) {
 }
 
 // ---------- Les deux graphiques de la colonne de gauche ----------
-// L'humidité : une barre par jour sur une échelle écrite, la zone idéale en bande derrière, la mesure du moment en repère.
+// L'humidité : une courbe lissée sur 7 jours, la zone idéale en bande derrière, la mesure du moment en repère.
 // La température : un thermomètre pour le moment, et la plage de chaque jour sur la même échelle (0 à 32 °C).
 // Le viewBox fait 220 de large ; sa hauteur épouse la place de la tuile.
 
 const MARGE_HAUT = 14; // au-dessus du tracé : la place des chiffres posés sur les barres
-const RANGEE_JOURS = 20; // sous le tracé de l'humidité : l'initiale de chaque jour
+const RANGEE_JOURS = 20; // sous la courbe d'humidité : l'initiale de chaque jour
 
 // Le texte d'un SVG s'écrit centré (texteSvg) ; celui-ci s'arrête à x, pour les graduations à gauche d'un tracé
 function texteSvgADroite(x, y, classe, contenu) {
@@ -148,11 +148,50 @@ function grapheVide(svg, hauteur, jours) {
         jours === undefined ? 'Lecture de l\'historique…' : 'Historique indisponible'));
 }
 
-// ---------- L'humidité de la semaine : une barre par jour, de la couleur de son état ----------
-// La zone idéale est une bande derrière les barres, ses bornes écrites à gauche. Le chiffre du jour est posé sur
-// sa barre, et un repère à droite de la dernière barre marque la mesure du moment.
+// ---------- L'humidité de la semaine : une courbe lissée, un point par jour de la couleur de son état ----------
+// La zone idéale est une bande derrière la courbe, ses bornes écrites à gauche. Seul le dernier jour porte son
+// chiffre (les autres sont dans l'info-bulle). Un repère à droite marque la mesure du moment.
 
 const LIBELLE_ETAT = { ok: 'dans la zone', dry: 'trop sec', wet: 'trop humide', unknown: 'état inconnu' };
+
+// Le tracé lisse d'une suite de points [x, y] : une courbe de Bézier par tronçon. Les tangentes sont calculées
+// pour que la courbe ne dépasse jamais ses points (méthode de Fritsch-Carlson) : elle ne monte pas plus haut
+// qu'une mesure, ce qui fausserait la lecture.
+function courbeLisse(points) {
+    const arrondi = (n) => Math.round(n * 10) / 10;
+    const n = points.length;
+    const ecarts = [];
+    const pentes = [];
+    for (let i = 0; i < n - 1; i++) {
+        ecarts.push(points[i + 1][0] - points[i][0]);
+        pentes.push((points[i + 1][1] - points[i][1]) / ecarts[i]);
+    }
+    const tangentes = [pentes[0]];
+    for (let i = 1; i < n - 1; i++) {
+        tangentes.push(pentes[i - 1] * pentes[i] <= 0 ? 0 : (pentes[i - 1] + pentes[i]) / 2);
+    }
+    tangentes.push(pentes[n - 2]);
+    for (let i = 0; i < n - 1; i++) {
+        if (pentes[i] === 0) {
+            tangentes[i] = tangentes[i + 1] = 0;
+            continue;
+        }
+        const [a, b] = [tangentes[i] / pentes[i], tangentes[i + 1] / pentes[i]];
+        const longueur = Math.hypot(a, b);
+        if (longueur > 3) {
+            tangentes[i] = 3 * a * pentes[i] / longueur;
+            tangentes[i + 1] = 3 * b * pentes[i] / longueur;
+        }
+    }
+    let trace = 'M' + arrondi(points[0][0]) + ' ' + arrondi(points[0][1]);
+    for (let i = 0; i < n - 1; i++) {
+        const tiers = ecarts[i] / 3;
+        trace += ' C' + arrondi(points[i][0] + tiers) + ' ' + arrondi(points[i][1] + tangentes[i] * tiers)
+            + ' ' + arrondi(points[i + 1][0] - tiers) + ' ' + arrondi(points[i + 1][1] - tangentes[i + 1] * tiers)
+            + ' ' + arrondi(points[i + 1][0]) + ' ' + arrondi(points[i + 1][1]);
+    }
+    return trace;
+}
 
 function dessinerSemaineHumidite(svg, jours, zone, actuelle) {
     const hauteur = hauteurDuGraphe(svg, 150);
@@ -174,8 +213,17 @@ function dessinerSemaineHumidite(svg, jours, zone, actuelle) {
     const bas = hauteur - RANGEE_JOURS;
     const y = (valeur) => bas - limiter(valeur / plafond, 0, 1) * (bas - MARGE_HAUT);
     const pas = (droite - gauche) / jours.length;
-    const largeur = Math.min(16, pas * 0.6);
-    const dessin = [];
+    const x = (i) => gauche + pas * (i + 0.5);
+
+    // Le fondu sous la courbe : la couleur du texte, qui s'éteint vers le bas
+    const fondu = creerElement('linearGradient', { id: 'fondu-humidite', x1: 0, y1: 0, x2: 0, y2: 1 });
+    fondu.append(
+        creerElement('stop', { offset: 0, 'stop-color': 'var(--texte)', 'stop-opacity': 0.26 }),
+        creerElement('stop', { offset: 1, 'stop-color': 'var(--texte)', 'stop-opacity': 0 }),
+    );
+    const defs = creerElement('defs');
+    defs.append(fondu);
+    const dessin = [defs];
 
     // La zone idéale : une bande claire, ses deux bornes écrites à gauche
     if (avecZone) {
@@ -188,31 +236,50 @@ function dessinerSemaineHumidite(svg, jours, zone, actuelle) {
     }
     dessin.push(creerElement('line', { class: 'graphe-axe', x1: gauche, x2: droite, y1: bas, y2: bas }));
 
-    // Un jour : sa barre (un trait pointillé s'il n'y a pas de mesure), son chiffre au-dessus, son initiale dessous
+    // Les jours mesurés qui se suivent forment un tronçon : un jour sans mesure coupe la courbe
+    const troncons = [];
+    let courant = null;
+    jours.forEach((jour, i) => {
+        if (jour.v === null) {
+            courant = null;
+            return;
+        }
+        if (!courant) {
+            courant = [];
+            troncons.push(courant);
+        }
+        courant.push([x(i), y(jour.v)]);
+    });
+    for (const points of troncons.filter((troncon) => troncon.length > 1)) {
+        const trace = courbeLisse(points);
+        const [debut, fin] = [points[0][0], points[points.length - 1][0]];
+        dessin.push(
+            creerElement('path', { class: 'courbe-aire', d: trace + ' L' + fin + ' ' + bas + ' L' + debut + ' ' + bas + ' Z', fill: 'url(#fondu-humidite)' }),
+            creerElement('path', { class: 'courbe-ligne', d: trace, pathLength: 1 }),
+        );
+    }
+
+    // Un jour : son point (pointillé s'il n'y a pas de mesure) et son initiale. Aujourd'hui porte son chiffre.
     jours.forEach((jour, i) => {
         const aujourdhui = i === jours.length - 1;
-        const centre = gauche + pas * (i + 0.5);
-        const groupe = creerElement('g', { class: 'semaine-jour' + (aujourdhui ? ' aujourdhui' : ''), style: '--i: ' + i });
+        const groupe = creerElement('g', { class: 'courbe-jour' + (aujourdhui ? ' aujourdhui' : ''), style: '--i: ' + i });
         if (jour.v === null) {
-            groupe.append(creerElement('rect', { class: 'semaine-barre-vide', x: centre - largeur / 2, y: bas - 6, width: largeur, height: 6, rx: 2 }));
+            groupe.append(creerElement('circle', { class: 'courbe-point-vide', cx: x(i), cy: bas - 4, r: 3 }));
             ajouterBulle(groupe, nomDuJour(jour.t) + ' : pas de mesure');
         } else {
             const etat = etatSelonZone(jour.v, zone);
-            const sommet = y(jour.v);
             groupe.append(
-                creerElement('rect', {
-                    class: 'semaine-barre', x: centre - largeur / 2, y: sommet, width: largeur,
-                    height: Math.max(2, bas - sommet), rx: 3, fill: 'var(--' + etat + ')',
-                }),
-                texteSvg(centre, sommet - 4, 'graphe-chiffre', Math.round(jour.v) + ''),
+                creerElement('circle', { class: 'courbe-touche', cx: x(i), cy: y(jour.v), r: 12 }), // une zone de toucher plus large que le point
+                creerElement('circle', { class: 'courbe-point', cx: x(i), cy: y(jour.v), r: aujourdhui ? 5.5 : 4, fill: 'var(--' + etat + ')' }),
             );
+            if (aujourdhui) groupe.append(texteSvgADroite(x(i) + 6, y(jour.v) - 10, 'graphe-chiffre', Math.round(jour.v) + ' %'));
             ajouterBulle(groupe, nomDuJour(jour.t) + ' : ' + enFrancais(jour.v) + ' %' + (avecZone ? ' (' + LIBELLE_ETAT[etat] + ')' : ''));
         }
-        groupe.append(texteSvg(centre, hauteur - 4, 'graphe-legende', initialeDuJour(jour.t)));
+        groupe.append(texteSvg(x(i), hauteur - 4, 'graphe-legende', initialeDuJour(jour.t)));
         dessin.push(groupe);
     });
 
-    // Maintenant : une flèche à droite de la dernière barre, à la hauteur de la mesure du moment
+    // Maintenant : une flèche à droite de la courbe, à la hauteur de la mesure du moment
     if (maintenant) {
         const repere = creerPolygone([[droite - 4.5, y(actuelle)], [droite + 0.5, y(actuelle) - 4], [droite + 0.5, y(actuelle) + 4]], 'repere-maintenant');
         ajouterBulle(repere, 'Maintenant : ' + enFrancais(actuelle) + ' %');
