@@ -215,6 +215,37 @@ fenetreAPropos.addEventListener('click', (evenement) => {
     if (evenement.target === fenetreAPropos) fenetreAPropos.close();
 });
 
+// « Voir en AR » sur ordinateur : l'AR a besoin de la caméra d'un téléphone, alors on montre un QR code
+// vers la page AR au lieu de l'ouvrir ici. Sur téléphone, le lien reste un lien normal.
+const fenetreAR = document.querySelector('#fenetre-ar');
+const surOrdinateur = window.matchMedia('(min-width: 1100px)'); // le même seuil que style.css
+
+document.querySelector('.bouton-ar').addEventListener('click', (evenement) => {
+    // Ctrl, Maj, clic molette : le navigateur ouvre un nouvel onglet, on le laisse faire.
+    // Sans la bibliothèque (fichier manquant), on garde aussi le lien normal.
+    if (!surOrdinateur.matches || typeof qrcode !== 'function') return;
+    if (evenement.button !== 0 || evenement.ctrlKey || evenement.metaKey || evenement.shiftKey) return;
+    evenement.preventDefault();
+
+    // L'adresse de ar.html sur le site où l'on est : sur web-mmi, le téléphone pourra l'ouvrir
+    const adresse = new URL('ar.html', location.href).href;
+    const qr = qrcode(0, 'M'); // 0 : la taille du code s'adapte à l'adresse ; M : il reste lisible un peu abîmé
+    qr.addData(adresse);
+    qr.make();
+    // Le SVG ne contient que les carrés du code (et un titre échappé par la bibliothèque) : innerHTML est sans risque
+    document.querySelector('#qr-ar').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true, title: 'QR code vers la page AR' });
+
+    const lien = document.querySelector('#lien-ar');
+    lien.href = adresse;
+    lien.textContent = adresse;
+    const enLocal = location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+    document.querySelector('#qr-local').hidden = !enLocal;
+    fenetreAR.showModal();
+});
+fenetreAR.addEventListener('click', (evenement) => {
+    if (evenement.target === fenetreAR) fenetreAR.close();
+});
+
 // Le menu des zones : le bouton l'ouvre, un clic ailleurs, Échap ou le choix d'une zone le referment
 // À la fermeture, le menu se replie (style.css) avant d'être caché : hidden n'est remis qu'à la fin de l'animation
 const mouvementReduit = window.matchMedia('(prefers-reduced-motion: reduce)');

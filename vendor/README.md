@@ -11,4 +11,8 @@ Copiées dans le projet plutôt que chargées depuis un CDN : si le CDN ne répo
 
 Source : https://cdn.jsdelivr.net/npm/three@0.158.0/ — licence MIT, voir `three/LICENSE`.
 
+| `qrcode-generator/qrcode.js` | qrcode-generator 1.4.4 (Kazuhiko Arase) : le QR code de « Voir en AR » sur ordinateur |
+
+Source : https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js — licence MIT, écrite dans l'en-tête du fichier (le paquet n'a pas de fichier LICENSE à part).
+
 Ne pas modifier ces fichiers : pour changer de version, les retélécharger tous depuis la même version.

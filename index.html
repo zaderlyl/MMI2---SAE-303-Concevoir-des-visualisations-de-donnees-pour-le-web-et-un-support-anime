@@ -81,6 +81,18 @@
         </p>
     </dialog>
 
+    <!-- Sur ordinateur, « Voir en AR » ouvre cette fenêtre : un QR code vers la page AR, à scanner avec le téléphone (dashboard.js) -->
+    <dialog id="fenetre-ar" class="a-propos fenetre-ar" aria-labelledby="fenetre-ar-titre">
+        <form method="dialog" class="a-propos-entete">
+            <h2 id="fenetre-ar-titre">L'AR sur votre téléphone</h2>
+            <button class="a-propos-fermer" aria-label="Fermer">×</button>
+        </form>
+        <div id="qr-ar" class="qr-ar"></div>
+        <p>Scannez ce code avec l'appareil photo de votre téléphone, puis visez le tracker en bois de la zone.</p>
+        <p class="qr-adresse"><a id="lien-ar" href="ar.html"></a></p>
+        <p id="qr-local" class="qr-local" hidden>Page ouverte en local : le téléphone ne pourra pas joindre cette adresse. Le code marchera une fois le site en ligne.</p>
+    </dialog>
+
     <div id="alerte" class="alerte" role="status" hidden>
         <p id="alerte-texte" class="alerte-texte"></p>
         <button type="button" id="alerte-reessayer" class="alerte-reessayer">Réessayer</button>
@@ -243,6 +255,7 @@
     <script src="meteo.js"></script>
     <script src="widgets-meteo.js"></script>
     <script src="demo.js"></script>
+    <script src="vendor/qrcode-generator/qrcode.js"></script>
     <script src="dashboard.js"></script>
     <!-- L'île 3D remplace l'île SVG si WebGL et le modèle sont disponibles -->
     <script type="module" src="scene3d.js"></script>
