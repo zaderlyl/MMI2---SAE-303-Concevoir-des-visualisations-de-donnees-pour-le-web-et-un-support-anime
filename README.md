@@ -1,4 +1,4 @@
-# SAÉ 3.03 · Jardin connecté · Tracker T10 Nord-est
+# SAÉ 3.03 · PolyGarden · Tracker T10 Nord-est
 
 Application web qui affiche en direct les mesures du sol de nos plantes, au jardin de l'IUT de Béziers : un dashboard, et un mode AR qui pose les données sur notre tracker en bois.
 

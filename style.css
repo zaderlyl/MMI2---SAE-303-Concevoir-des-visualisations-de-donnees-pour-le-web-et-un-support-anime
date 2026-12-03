@@ -1018,6 +1018,59 @@ body {
 .vp-details { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
 .vp-details dd { margin: 2px 0 0; font-size: 1.1rem; font-weight: 700; }
 
+/* ---------- La vue plante sans cartes : les informations posées dans les coins du bas ---------- */
+/* container-type : le grand chiffre se mesure à la largeur de la planche (unité cqw) */
+.planche-ile { container-type: inline-size; }
+
+.vue-plante {
+    /* Un dégradé sombre monte du bas, comme sous des sous-titres : le texte reste lisible sur l'herbe et les feuilles */
+    background: linear-gradient(to top,
+        color-mix(in srgb, var(--tuile-scene) 96%, transparent) 0,
+        color-mix(in srgb, var(--tuile-scene) 82%, transparent) 130px,
+        transparent 290px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas:
+        "retour ."
+        "navigation navigation"
+        "identite mesures";
+    padding: 16px 20px 20px;
+}
+.vue-plante .vp-haut { display: contents; }
+.vue-plante .vp-retour { grid-area: retour; justify-self: start; }
+.vue-plante .vp-navigation { grid-area: navigation; align-self: center; }
+.vue-plante .vp-carte { max-width: none; padding: 0; border: 0; border-radius: 0; background: none; }
+.vue-plante .vp-identite { grid-area: identite; align-self: end; }
+.vue-plante .vp-mesures { grid-area: mesures; align-self: end; justify-self: end; width: min(280px, 100%); gap: 4px; text-align: right; }
+
+.vue-plante .vp-nom { font-size: clamp(2rem, 5.5cqw, 3rem); line-height: 1; }
+.vue-plante .vp-latin { margin: 4px 0 6px; font-size: 1.05rem; }
+/* Les petites légendes, un cran plus grandes et plus claires qu'ailleurs : elles sont posées sur la scène */
+.vue-plante :is(.etiquette, .vp-zone) { font-size: 0.8rem; color: color-mix(in srgb, var(--texte) 78%, transparent); }
+.vue-plante .vp-badge { font-size: 0.85rem; }
+
+.vue-plante .vp-humidite { flex-direction: column; align-items: flex-end; gap: 2px; }
+.vue-plante .vp-valeur { font-family: var(--serif); font-size: clamp(3.2rem, 11cqw, 6.5rem); line-height: 0.85; letter-spacing: -0.03em; }
+.vue-plante .vp-details { justify-items: end; margin-top: 6px; }
+
+/* Téléphone : les deux blocs du bas s'empilent, alignés à gauche */
+@media (max-width: 599px) {
+    .vue-plante {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "retour" "navigation" "identite" "mesures";
+        gap: 10px;
+        /* Les deux blocs empilés montent plus haut : le dégradé aussi */
+        background: linear-gradient(to top,
+            color-mix(in srgb, var(--tuile-scene) 96%, transparent) 0,
+            color-mix(in srgb, var(--tuile-scene) 85%, transparent) 300px,
+            transparent 470px);
+    }
+    .vue-plante .vp-mesures { justify-self: start; text-align: left; }
+    .vue-plante .vp-humidite { align-items: flex-start; }
+    .vue-plante .vp-details { justify-items: start; }
+}
+
 /* ========== Ordinateur : trois colonnes, sans défilement ========== */
 .voir-mesures { display: none; } /* le bouton des petits écrans */
 
