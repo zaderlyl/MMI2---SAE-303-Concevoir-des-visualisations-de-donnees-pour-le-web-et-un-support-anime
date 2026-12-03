@@ -752,7 +752,9 @@ body {
     background: var(--tuile);
     border: 1px solid var(--bordure);
     border-radius: 8px;
-    flex: 0 0 116px;
+    /* 116 px au minimum ; s'il reste de la place (une zone avec peu de plants, comme T05), les fiches
+       se la partagent et remplissent la bande. Trop nombreuses (vue Jardin), elles gardent 116 px et la bande défile. */
+    flex: 1 0 116px;
     scroll-snap-align: start;
     cursor: pointer;
     transition: border-color 0.2s;
