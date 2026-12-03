@@ -412,25 +412,11 @@ body {
 .graphe-axe { stroke: var(--texte); stroke-width: 1; opacity: 0.12; }
 .repere-maintenant { fill: var(--texte); }
 
-/* ---------- La tuile Humidité en carte-chiffre : picto, libellé, grand chiffre, tendance, une branche et de l'herbe en filigrane ---------- */
+/* ---------- La tuile Humidité en carte-chiffre : bandeau, grand chiffre, tendance, une branche et de l'herbe en filigrane ---------- */
 .tuile-kpi { position: relative; overflow: hidden; min-height: 230px; }
 .tuile-kpi > :not(svg) { position: relative; } /* le texte passe au-dessus des décors (branche et herbe) */
 .feuille-filigrane { position: absolute; top: 0; right: 0; width: 46%; max-width: 120px; height: auto; opacity: 0.55; pointer-events: none; }
 .herbe-filigrane { position: absolute; right: 0; bottom: 0; width: 64%; max-width: 200px; height: auto; opacity: 0.9; pointer-events: none; }
-.tuile-titre.kpi-titre {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    margin: 0 0 8px;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    color: var(--texte-doux);
-    font-size: 0.95rem;
-    font-weight: 500;
-}
-.kpi-titre .picto-kpi { grid-column: 1 / -1; width: 34px; height: 34px; margin-bottom: 8px; }
 .tuile-kpi .grand-chiffre { font-size: 2.6rem; letter-spacing: -0.02em; }
 .tuile-kpi #tendance { margin-top: 6px; color: var(--ok); font-weight: 500; }
 
