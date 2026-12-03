@@ -199,7 +199,10 @@ function marquerZoneCourante() {
     }
     // Le bouton porte le nom de la zone affichée : « Jardin », « T04 »…
     const courant = elements.zones.querySelector('[aria-current]');
-    if (courant) elements.zonesBouton.textContent = courant.dataset.court;
+    if (courant) {
+        elements.zonesBouton.querySelector('.zone-court').textContent = courant.dataset.court;
+        elements.zonesBouton.querySelector('.zone-long').textContent = courant.dataset.long;
+    }
 }
 
 // Pendant la lecture de la nouvelle zone, l'île plonge (scene3d.js) et les valeurs s'effacent en fondu
@@ -252,8 +255,7 @@ function afficherMassif(vue) {
     const etat = etatDuMassif(plants);
     document.body.dataset.etat = etat;
     elements.verdict.textContent = composerVerdict(plants);
-    // Rien à signaler quand tout va bien : la phrase n'apparaît que s'il y a un souci
-    elements.verdict.hidden = plants.length > 0 && plants.every((plant) => etatDuPlant(plant) === 'ok');
+    elements.verdict.hidden = false; // la phrase reste visible : elle remplit le milieu du header
 
     const reference = plantDeReference(plants);
     const humidite = reference ? trouverMesure(reference, 'soil_moisture') : null;
@@ -462,6 +464,7 @@ function creerLienZone(tracker) {
     const lien = document.createElement('a');
     lien.href = '?zone=' + encodeURIComponent(tracker.slug);
     lien.dataset.court = tracker.name.split('·')[0].trim(); // "T04 · Sud centre-est" devient "T04"
+    lien.dataset.long = tracker.slug === JARDIN ? '' : '\u00a0· ' + tracker.name.split('·').slice(1).join('·').trim(); // « · Sud centre-est »
     lien.textContent = tracker.slug === JARDIN ? 'Tout le jardin' : tracker.name;
     return lien;
 }

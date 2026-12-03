@@ -63,7 +63,7 @@ body {
     white-space: nowrap;
 }
 
-/* ========== En-tête : le titre, l'état du massif, le bouton AR ========== */
+/* ========== En-tête : la marque, la zone affichée, l'état du massif ========== */
 .entete {
     display: flex;
     align-items: center;
@@ -73,9 +73,11 @@ body {
     border-bottom: 1px solid var(--bordure);
 }
 
-.logo { flex: none; display: block; line-height: 0; }
-.logo img { display: block; width: 36px; height: 36px; }
+.marque { display: flex; flex: none; align-items: center; gap: 12px; color: var(--texte); text-decoration: none; }
+.marque img { display: block; width: 36px; height: 36px; }
+.marque-nom { font-size: 1.1rem; font-weight: 700; letter-spacing: 0.01em; }
 .entete h1 { margin: 0; font-size: 1.6rem; font-weight: 700; }
+.entete-droite { display: contents; }
 
 /* Les zones du jardin : un bouton « Jardin » (ou la zone affichée) qui déroule la liste des dix zones.
    La zone affichée y porte un point vert. */
@@ -274,11 +276,32 @@ body {
 .a-propos-fermer:hover, .a-propos-fermer:focus-visible { border-color: var(--ok); outline: none; }
 .a-propos .a-propos-liens { margin: 18px 0 0; }
 
-/* Sur ordinateur le menu est à droite du header : la liste se déroule vers la gauche, sans sortir de l'écran */
-@media (min-width: 1100px) { .zones { right: 0; left: auto; } }
+/* ===== L'en-tête sur ordinateur : trois colonnes, la zone affichée au milieu exact =====
+   à gauche la marque, au centre le menu des zones, à droite l'état du massif et « À propos » */
+@media (min-width: 1100px) {
+    .entete {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        gap: 24px;
+        min-height: 64px;
+        padding: 0 24px;
+        background: var(--tuile);
+    }
+    /* Le titre reste pour les lecteurs d'écran ; à l'écran, la zone est dans le menu */
+    .entete h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; flex: none; }
+    .marque { justify-self: start; }
 
-/* Le bouton AR ne sert qu'au téléphone : sur ordinateur, on le retire */
-@media (min-width: 1100px) { .bouton-ar { display: none; } }
+    .menu-zones { justify-self: center; }
+    .zones-bouton { padding: 9px 18px; border-radius: 8px; background: var(--fond); font-size: 1.05rem; font-weight: 700; }
+    .zone-long { margin-left: -4px; font-weight: 400; color: var(--texte-doux); }
+    .zones { left: 50%; transform: translateX(-50%); min-width: 270px; }
+
+    .entete-droite { display: flex; align-items: center; justify-self: end; gap: 18px; min-width: 0; }
+    .statut { display: flex; align-items: center; gap: 16px; margin: 0; min-width: 0; }
+    .verdict { padding: 6px 14px; border: 1px solid var(--bordure); border-radius: 999px; background: var(--fond); font-size: 0.88rem; font-weight: 600; }
+    .lien-apropos { padding: 8px 0 8px 18px; border-left: 1px solid var(--bordure); border-radius: 0; text-decoration: none; }
+    .bouton-ar { display: none; }
+}
 
 /* ========== Le tableau : tout tient dans l'écran ========== */
 .tableau {
@@ -990,6 +1013,12 @@ body {
         background: linear-gradient(var(--tuile-scene) 55%, transparent);
     }
     .entete h1 { font-size: 1.5rem; }
+    .marque-nom, .zone-long { display: none; }
+    /* Une seule rangée : logo, zone, « À propos », bouton AR */
+    .entete { flex-wrap: wrap; justify-content: flex-start; gap: 4px 10px; }
+    .entete h1 { flex: 1; min-width: 0; }
+    .lien-apropos { padding: 7px 2px; font-size: 0.85rem; }
+    .bouton-ar { padding: 6px 10px; font-size: 0.85rem; }
     .statut { order: 3; flex-basis: 100%; margin: 0; text-align: left; }
     /* Les zones passent sous le titre, sur toute la largeur : elles défilent au doigt si l'écran est étroit */
     .menu-zones { order: 4; }
