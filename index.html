@@ -24,16 +24,16 @@
     <header class="entete">
         <a class="logo" href="index.html" aria-label="Herbier connecté : retour à l'accueil"><img src="assets/logo.svg" alt="" width="36" height="36"></a>
         <h1><span id="zone">Chargement…</span></h1>
+        <!-- Le verdict n'apparaît qu'en cas de souci (dashboard.js) -->
+        <div class="statut">
+            <p id="verdict" class="verdict" aria-live="polite" hidden></p>
+            <p class="etiquette" id="fraicheur"><span class="etat-donnees" id="etat-donnees" data-fraicheur="connexion">Connexion…</span><span class="sr-only"> mesuré à <span id="heure">—</span> <span id="age-mesure"></span></span></p>
+        </div>
         <!-- Le menu des zones : « Jardin » ou la zone affichée, qui déroule les 10 zones (dashboard.js) -->
         <div class="menu-zones">
             <button type="button" id="zones-bouton" class="zones-bouton" aria-expanded="false" aria-controls="zones">Jardin</button>
             <!-- Les 10 zones du jardin, remplies par dashboard.js : la zone affichée porte aria-current -->
             <nav id="zones" class="zones" aria-label="Zones du jardin" hidden></nav>
-        </div>
-        <!-- Le verdict n'apparaît qu'en cas de souci (dashboard.js) -->
-        <div class="statut">
-            <p id="verdict" class="verdict" aria-live="polite" hidden></p>
-            <p class="etiquette" id="fraicheur"><span class="etat-donnees" id="etat-donnees" data-fraicheur="connexion">Connexion…</span><span class="sr-only"> mesuré à <span id="heure">—</span> <span id="age-mesure"></span></span></p>
         </div>
         <button type="button" class="lien-apropos" id="ouvrir-apropos" aria-haspopup="dialog">À propos</button>
         <a class="bouton-ar" href="ar.html">Voir en AR</a>
