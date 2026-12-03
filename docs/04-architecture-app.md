@@ -18,6 +18,7 @@ On est partis de la structure du [tuto MindAR](https://cours.marill.dev/tuto-min
 | `ile.js`       | L'île dessinée en SVG : la vue de secours, affichée tant que la 3D n'est pas là |
 | `zoom.js`      | Toucher une plante : vue rapprochée, gestes, bouton retour |
 | `scene3d.js`   | L'île 3D du dashboard (three.js), remplace l'île SVG si WebGL et le modèle sont disponibles |
+| `lucioles.js`  | Les lucioles de nuit (19 h à 5 h, heure de Paris) qui volent au-dessus de chaque île, module utilisé par `scene3d.js`. `?nuit` dans l'adresse force la nuit |
 | `ar.js`        | Charge le pack, crée une ancre par tracker, pose l'île, gère les touchers |
 | `ar-arbre.js`  | L'arbre des mesures en AR : des bulles HTML reliées aux plantes |
 

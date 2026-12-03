@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { creerEssaim, animerEssaims } from './lucioles.js';
 
 // Version allégée du modèle de Lilian (7-ile-complete-water.glb), voir assets/low-poly/README.md
 const FICHIER_MODELE = 'assets/low-poly/ile-web.glb';
@@ -44,6 +45,9 @@ const TEINTES_GENERIQUE = ['#6f8f4e', '#86a45c', '#5a7841'].map((teinte) => new 
 const couleurCss = (nom) => new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue(nom).trim());
 const LUMIERE = couleurCss('--lumiere');
 const ENCRE = couleurCss('--encre');
+const LUCIOLE = couleurCss('--luciole'); // les lucioles de nuit (lucioles.js)
+const LUCIOLES_PAR_ILE = 8;
+const LUCIOLES_PAR_ILE_JARDIN = 5; // dix îles : moins par île, pour que le jardin reste léger
 const SEC = couleurCss('--dry');
 const HUMIDE = couleurCss('--wet');
 const PALETTE = { sec: SEC, humide: HUMIDE }; // pour colorerPlante (commun.js)
@@ -164,6 +168,17 @@ function preparerModele(racine) {
 
     const boite = new THREE.Box3().setFromObject(modele);
     sphereMassif = boite.getBoundingSphere(new THREE.Sphere());
+
+    // Les lucioles de nuit, ajoutées en dernier : traverse() les aurait prises pour des plantes, et elles
+    // dépassent au-dessus de l'île, ce qui aurait agrandi la sphère du cadrage
+    ile.parent.add(creerEssaim(boiteDeLIle(), LUCIOLES_PAR_ILE, LUCIOLE));
+}
+
+// La boîte de l'île dans le repère de son groupe : l'espace où voler, pour l'île du modèle comme pour celles du jardin
+function boiteDeLIle() {
+    ile.updateMatrix();
+    if (!ile.geometry.boundingBox) ile.geometry.computeBoundingBox();
+    return ile.geometry.boundingBox.clone().applyMatrix4(ile.matrix);
 }
 
 
@@ -482,6 +497,7 @@ function rendreImage(maintenant) {
     }
     placerInfoSurvol();
     if (jardin) placerEtiquettesJardin();
+    animerEssaims(maintenant, mouvement, nuitForceeParLaDemo()); // demo.js : la nuit forcée, ou undefined
 
     renderer.render(scene, camera);
 }
@@ -611,6 +627,10 @@ function construireJardin() {
     jardin = { groupe, socles };
     const boite = new THREE.Box3().setFromObject(groupe);
     sphereJardin = boite.getBoundingSphere(new THREE.Sphere());
+
+    // Les lucioles, une fois le cadrage calculé : elles dépassent au-dessus des îles
+    const boiteIle = boiteDeLIle();
+    for (const { groupe: ilot } of socles.values()) ilot.add(creerEssaim(boiteIle, LUCIOLES_PAR_ILE_JARDIN, LUCIOLE));
 }
 
 function dessinerJardin(plants) {
