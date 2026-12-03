@@ -823,15 +823,15 @@ body {
     position: absolute;
     top: 50%;
     z-index: 2;
-    width: 44px;
-    height: 44px;
-    margin-top: -22px;
+    width: 60px;
+    height: 60px;
+    margin-top: -30px;
     border: 1px solid var(--foret); /* le vert du bouton « Voir en AR » : elles se voient sur l'île */
     border-radius: 50%;
     background: var(--foret); /* plein, comme le bouton « Voir en AR » */
     color: var(--texte);
     font-family: var(--serif);
-    font-size: 1.5rem;
+    font-size: 2.2rem;
     line-height: 1;
     cursor: pointer;
     transition: opacity 0.3s, visibility 0s, background 0.2s;
@@ -1009,7 +1009,7 @@ body {
 .vp-latin { margin: 0 0 6px; font-style: italic; color: var(--texte-doux); }
 
 .vp-navigation { display: flex; justify-content: space-between; }
-.vp-fleche { width: 40px; height: 40px; font-size: 1.3rem; line-height: 1; }
+.vp-fleche { width: 56px; height: 56px; font-size: 2rem; line-height: 1; }
 
 .vp-mesures { display: grid; gap: 8px; align-self: center; }
 .vp-humidite { display: flex; align-items: baseline; gap: 10px; }
@@ -1067,6 +1067,9 @@ body {
             transparent 470px);
     }
     .vue-plante .vp-mesures { justify-self: start; text-align: left; }
+    /* Sur téléphone, les flèches un peu moins grandes : elles restent faciles à toucher sans manger l'île */
+    .fleche-zone { width: 50px; height: 50px; margin-top: -25px; font-size: 1.9rem; }
+    .vp-fleche { width: 48px; height: 48px; font-size: 1.7rem; }
     .vue-plante .vp-humidite { align-items: flex-start; }
     .vue-plante .vp-details { justify-items: start; }
 }
