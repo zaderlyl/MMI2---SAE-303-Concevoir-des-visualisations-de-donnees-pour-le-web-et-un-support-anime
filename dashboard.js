@@ -1,7 +1,7 @@
 // Le dashboard : lit le tracker, la météo et la semaine, remplit la page, puis recommence chaque minute
 
 const elements = {
-    numero: document.querySelector('#numero'),
+    zonesBouton: document.querySelector('#zones-bouton'),
     zone: document.querySelector('#zone'),
     verdict: document.querySelector('#verdict'),
     goutteSol: document.querySelector('#goutte-sol'),
@@ -17,6 +17,7 @@ const elements = {
     heure: document.querySelector('#heure'),
     ageMesure: document.querySelector('#age-mesure'),
     etatDonnees: document.querySelector('#etat-donnees'),
+    fraicheur: document.querySelector('#fraicheur'),
     alerte: document.querySelector('#alerte'),
     nombrePlants: document.querySelector('#nombre-plants'),
     fiches: document.querySelector('#fiches'),
@@ -146,7 +147,24 @@ elements.zones.addEventListener('click', (evenement) => {
     const demandee = new URL(lien.href).searchParams.get('zone');
     if (!demandee) return;
     evenement.preventDefault();
+    ouvrirMenuZones(false);
     changerDeZone(demandee, true);
+});
+
+// Le menu des zones : le bouton l'ouvre, un clic ailleurs, Échap ou le choix d'une zone le referment
+function ouvrirMenuZones(ouvert) {
+    elements.zones.hidden = !ouvert;
+    elements.zonesBouton.setAttribute('aria-expanded', String(ouvert));
+}
+
+elements.zonesBouton.addEventListener('click', () => ouvrirMenuZones(elements.zones.hidden));
+document.addEventListener('click', (evenement) => {
+    if (!evenement.target.closest('.menu-zones')) ouvrirMenuZones(false);
+});
+document.addEventListener('keydown', (evenement) => {
+    if (evenement.key !== 'Escape' || elements.zones.hidden) return;
+    ouvrirMenuZones(false);
+    elements.zonesBouton.focus();
 });
 
 // Les flèches de part et d'autre de l'île : la zone d'avant ou d'après, dans l'ordre de la rangée
@@ -172,8 +190,9 @@ function marquerZoneCourante() {
         if (actif) lien.setAttribute('aria-current', 'page');
         else lien.removeAttribute('aria-current');
     }
+    // Le bouton porte le nom de la zone affichée : « Jardin », « T04 »…
     const courant = elements.zones.querySelector('[aria-current]');
-    if (courant) elements.zones.scrollLeft = courant.offsetLeft - elements.zones.offsetLeft - 8;
+    if (courant) elements.zonesBouton.textContent = courant.dataset.court;
 }
 
 // Pendant la lecture de la nouvelle zone, l'île plonge (scene3d.js) et les valeurs s'effacent en fondu
@@ -216,7 +235,6 @@ function afficher() {
 // "T10 · Nord-est" devient un surtitre "T10" et un grand titre "Nord-est"
 function afficherEntete(tracker) {
     const morceaux = tracker.name.split('·').map((morceau) => morceau.trim());
-    elements.numero.textContent = morceaux.length > 1 ? morceaux[0] : tracker.slug;
     elements.zone.textContent = morceaux[morceaux.length - 1];
     document.title = 'Herbier connecté · ' + tracker.name;
 }
@@ -296,6 +314,8 @@ function afficherFraicheur(mesure, injoignables, { meteo, historiqueIncomplet })
     const date = mesure && mesure.t ? mesure.t : null;
     elements.heure.textContent = date ? formaterHeure(date) : '—';
     elements.ageMesure.textContent = date ? '(' + formaterAge(date) + ')' : '';
+    // Le détail n'est plus écrit dans l'en-tête : il apparaît au survol de la pastille
+    elements.fraicheur.title = date ? 'Mesuré à ' + formaterHeure(date) + ' (' + formaterAge(date) + ')' : '';
     if (!date) definirEtatDonnees('ancienne', 'Pas de mesure');
     else if (estAncienne(date)) definirEtatDonnees('ancienne', 'Mesure ancienne');
     else definirEtatDonnees('direct', 'En direct');
@@ -434,8 +454,8 @@ async function afficherZones() {
 function creerLienZone(tracker) {
     const lien = document.createElement('a');
     lien.href = '?zone=' + encodeURIComponent(tracker.slug);
-    lien.textContent = tracker.name.split('·')[0].trim(); // "T04 · Sud centre-est" devient "T04"
-    lien.title = tracker.name;
+    lien.dataset.court = tracker.name.split('·')[0].trim(); // "T04 · Sud centre-est" devient "T04"
+    lien.textContent = tracker.slug === JARDIN ? 'Tout le jardin' : tracker.name;
     return lien;
 }
 
