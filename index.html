@@ -35,8 +35,28 @@
             <p id="verdict" class="verdict" aria-live="polite" hidden></p>
             <p class="etiquette" id="fraicheur"><span class="etat-donnees" id="etat-donnees" data-fraicheur="connexion">Connexion…</span><span class="sr-only"> mesuré à <span id="heure">—</span> <span id="age-mesure"></span></span></p>
         </div>
+        <button type="button" class="lien-apropos" id="ouvrir-apropos" aria-haspopup="dialog">À propos</button>
         <a class="bouton-ar" href="ar.html">Voir en AR</a>
     </header>
+
+    <!-- La fenêtre « À propos » : le contexte du projet, le groupe, les sources et les outils -->
+    <dialog id="a-propos" class="a-propos" aria-labelledby="a-propos-titre">
+        <form method="dialog" class="a-propos-entete">
+            <img src="assets/logo.svg" alt="" width="40" height="40">
+            <h2 id="a-propos-titre">Herbier connecté</h2>
+            <button class="a-propos-fermer" aria-label="Fermer">×</button>
+        </form>
+        <p>Les mesures du sol des plantes du jardin de l'IUT de Béziers, en direct : humidité, température, météo, et un mode AR qui pose les données sur le tracker en bois. Projet de la SAÉ 3.03 « Concevoir des visualisations de données pour le web et un support animé », BUT MMI 2<sup>e</sup> année.</p>
+        <h3>Le groupe</h3>
+        <p>Lino Volle, Joachim Da Costa et Lilian Cornet, pour la zone T10 · Nord-est.</p>
+        <h3>Les données</h3>
+        <p>L'API du jardin de l'IUT de Béziers : la sonde <span class="mono">capteur-jardin-sol3</span> pour le sol, la station météo du jardin pour le reste. La zone idéale d'humidité dépend de chaque espèce.</p>
+        <h3>Les outils</h3>
+        <p>JavaScript, SVG et CSS, sans framework. L'île 3D est faite avec three.js (licence MIT), l'AR avec MindAR et A-Frame. Polices : Satoshi et Alpino (Fontshare), Lora et DM Mono (Google Fonts, licence OFL). Direction artistique : low-poly.</p>
+        <p class="a-propos-liens">
+            <a href="https://github.com/zaderlyl/MMI2---SAE-303-Concevoir-des-visualisations-de-donnees-pour-le-web-et-un-support-anime" target="_blank" rel="noopener">Le code sur GitHub ↗</a>
+        </p>
+    </dialog>
 
     <p id="alerte" class="alerte" role="status" hidden></p>
 

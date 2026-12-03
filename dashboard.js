@@ -151,6 +151,13 @@ elements.zones.addEventListener('click', (evenement) => {
     changerDeZone(demandee, true);
 });
 
+// La fenêtre « À propos » : un <dialog> natif, qui se ferme avec Échap, le bouton × ou un clic sur le fond
+const fenetreAPropos = document.querySelector('#a-propos');
+document.querySelector('#ouvrir-apropos').addEventListener('click', () => fenetreAPropos.showModal());
+fenetreAPropos.addEventListener('click', (evenement) => {
+    if (evenement.target === fenetreAPropos) fenetreAPropos.close();
+});
+
 // Le menu des zones : le bouton l'ouvre, un clic ailleurs, Échap ou le choix d'une zone le referment
 function ouvrirMenuZones(ouvert) {
     elements.zones.hidden = !ouvert;
