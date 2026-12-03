@@ -174,7 +174,8 @@ const INFOS = {
     },
     meteo: {
         titre: 'Météo',
-        texte: 'Le temps du moment, lu sur la station météo du jardin de l\'IUT.',
+        texte: 'Le temps du moment, lu sur la station météo du jardin de l\'IUT. Le lien ouvre les prévisions du jour pour Béziers.',
+        lien: 'https://meteofrance.com/previsions-meteo-france/beziers/34500',
     },
     vent: {
         titre: 'Vent',
