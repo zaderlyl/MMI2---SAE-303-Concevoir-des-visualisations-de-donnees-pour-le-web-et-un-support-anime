@@ -143,6 +143,21 @@ body {
 /* Et « mesuré à 16:18 (il y a 3 min) » : avec un verdict court, le bloc rétrécissait et la ligne se coupait */
 .statut .etiquette { white-space: nowrap; }
 
+/* L'état des données : une pastille et deux mots, de la couleur de la fraîcheur */
+.etat-donnees { --pastille: var(--texte-doux); font-weight: 700; color: var(--pastille); }
+.etat-donnees::before {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--pastille);
+}
+.etat-donnees[data-fraicheur='direct'] { --pastille: var(--ok); }
+.etat-donnees[data-fraicheur='ancienne'] { --pastille: var(--dry); }
+.etat-donnees::after { content: ' ·'; font-weight: 400; color: var(--texte-doux); }
+
 /* L'information principale : une phrase, précédée d'un point de la couleur de l'état du massif */
 .statut { margin-left: auto; text-align: right; }
 .verdict { margin: 0; font-size: 1.2rem; font-weight: 700; line-height: 1.2; }

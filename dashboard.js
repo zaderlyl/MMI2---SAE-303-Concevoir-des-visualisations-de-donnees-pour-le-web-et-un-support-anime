@@ -16,6 +16,7 @@ const elements = {
     tempVerdict: document.querySelector('#temp-verdict'),
     heure: document.querySelector('#heure'),
     ageMesure: document.querySelector('#age-mesure'),
+    etatDonnees: document.querySelector('#etat-donnees'),
     alerte: document.querySelector('#alerte'),
     nombrePlants: document.querySelector('#nombre-plants'),
     fiches: document.querySelector('#fiches'),
@@ -284,11 +285,20 @@ function calculerZoneCommune(plants) {
     };
 }
 
+// L'état des données, dit en deux mots dans l'en-tête : en direct, ancienne ou hors ligne
+function definirEtatDonnees(fraicheur, libelle) {
+    elements.etatDonnees.dataset.fraicheur = fraicheur;
+    elements.etatDonnees.textContent = libelle;
+}
+
 // L'heure de la dernière mesure, et l'alerte quand quelque chose manque : la sonde, un plant ou la météo
 function afficherFraicheur(mesure, injoignables, { meteo, historiqueIncomplet }) {
     const date = mesure && mesure.t ? mesure.t : null;
     elements.heure.textContent = date ? formaterHeure(date) : '—';
     elements.ageMesure.textContent = date ? '(' + formaterAge(date) + ')' : '';
+    if (!date) definirEtatDonnees('ancienne', 'Pas de mesure');
+    else if (estAncienne(date)) definirEtatDonnees('ancienne', 'Mesure ancienne');
+    else definirEtatDonnees('direct', 'En direct');
 
     const messages = [];
     if (!date) messages.push('La sonde n\'a encore rien envoyé.');
@@ -318,6 +328,7 @@ function formaterAge(dateIso) {
 
 // L'API ne répond pas : on le dit, et on garde les dernières valeurs si on en a
 function afficherPanne(avecValeurs) {
+    definirEtatDonnees('hors-ligne', 'Hors ligne');
     if (avecValeurs) {
         definirAlerte((apiSaturee ? 'L\'API du jardin est saturée.' : 'Connexion à l\'API perdue.')
             + ' Valeurs de ' + formaterHeure(derniereMiseAJour.toISOString()) + ', nouvel essai dans une minute.');
