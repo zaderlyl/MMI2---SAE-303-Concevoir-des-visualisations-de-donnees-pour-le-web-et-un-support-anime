@@ -330,6 +330,46 @@ body {
     font-weight: 700;
 }
 .tuile-titre.terre { background: var(--terre); }
+/* Le titre d'une tuile porte un « ? » à droite : il ouvre l'info-bulle de la mesure */
+.tuile-titre:has(.info) { display: flex; align-items: center; }
+.tuile-titre .picto-titre { flex: none; vertical-align: baseline; }
+.info {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: -1px 0 -1px auto;
+    padding: 0;
+    border: 1px solid color-mix(in srgb, var(--texte) 45%, transparent);
+    border-radius: 50%;
+    background: none;
+    color: var(--texte);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0.75;
+    transition: opacity 0.2s, background 0.2s;
+}
+.info:hover, .info:focus-visible, .info[aria-expanded='true'] { opacity: 1; background: color-mix(in srgb, var(--texte) 18%, transparent); }
+.info:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
+
+.info-bulle {
+    position: fixed;
+    inset: auto;
+    width: min(320px, calc(100vw - 16px));
+    margin: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--bordure);
+    border-radius: 8px;
+    background: var(--tuile);
+    color: var(--texte);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+}
+.info-titre { margin: 0 0 6px; font-family: var(--mono); font-size: 0.78rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ok); }
+.info-texte { margin: 0; font-size: 0.92rem; line-height: 1.5; color: var(--texte-doux); }
+.info-lien { display: inline-block; margin-top: 10px; color: var(--ok); font-size: 0.9rem; text-underline-offset: 3px; }
+
 /* Les pictos de Lilian devant le titre (alt vide : le titre dit déjà la même chose) */
 .picto-titre { width: 1.3em; height: 1.3em; margin-right: 6px; vertical-align: -0.3em; }
 
