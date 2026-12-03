@@ -29,6 +29,7 @@
     /* Lus par scene3d.js pour éclairer et colorer l'île 3D */
     --encre: #141414; /* le contour des plantes */
     --lumiere: #f6e4bf; /* la lumière chaude posée sur l'île */
+    --luciole: #e6f58b; /* les lucioles de nuit, de 19 h à 5 h : lu par scene3d.js */
 
     --serif: 'Satoshi-Black', Georgia, serif;
     --mono: 'DM Mono', ui-monospace, monospace;

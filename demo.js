@@ -39,6 +39,12 @@ for (const nom of (new URLSearchParams(location.search).get('demo') || '').split
     if (SITUATIONS[nom]) demo.situations.add(nom);
 }
 
+// La nuit forcée par la démo, pour les lucioles (scene3d.js) : true, false, ou undefined quand les valeurs
+// sont réelles : les lucioles suivent alors l'heure de Paris. Le scénario « Nuit » la force aussi.
+function nuitForceeParLaDemo() {
+    return MODE_DEMO ? demo.valeurs.nuit : undefined;
+}
+
 // ---------- Appliquer la démo aux données lues ----------
 
 function forcer(valeur, reelle) {
@@ -160,9 +166,21 @@ function installerPanneauDemo(redessiner) {
         return element;
     };
 
+    // Les lucioles : heure réelle, puis nuit forcée, puis jour forcé. Ne change que les lucioles, pas les mesures.
+    const ETATS_LUCIOLES = [undefined, true, false];
+    const boutonLucioles = bouton('', () => {
+        arreterLecture();
+        const suivant = ETATS_LUCIOLES[(ETATS_LUCIOLES.indexOf(demo.valeurs.nuit) + 1) % ETATS_LUCIOLES.length];
+        if (suivant === undefined) delete demo.valeurs.nuit;
+        else demo.valeurs.nuit = suivant;
+        rafraichir();
+    });
+
     // Met les curseurs et leurs valeurs d'accord avec l'état de la démo, puis redessine la page
     const curseurs = new Map();
     const rafraichir = () => {
+        const nuit = demo.valeurs.nuit;
+        boutonLucioles.textContent = 'Lucioles : ' + (nuit === undefined ? 'heure réelle' : nuit ? 'nuit' : 'jour');
         for (const reglage of REGLAGES) {
             const { curseur, sortie } = curseurs.get(reglage.cle);
             const valeur = demo.valeurs[reglage.cle];
@@ -234,6 +252,7 @@ function installerPanneauDemo(redessiner) {
             bouton('▶ Toute la séquence', jouerSequence, 'demo-principal'),
             ...Object.values(SCENARIOS).map((scenario) => bouton(scenario.nom, () => choisirScenario(scenario.valeurs))),
             ...situations,
+            boutonLucioles,
             bouton('Valeurs réelles', () => choisirScenario({})),
         ),
         rangee('demo-curseurs', ...lignes),

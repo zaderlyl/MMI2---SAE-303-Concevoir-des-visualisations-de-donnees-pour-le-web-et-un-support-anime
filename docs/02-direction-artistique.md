@@ -41,6 +41,7 @@ Thème sombre, vert forêt et brun terre, une couleur par état du sol. Les vale
 | Inconnu (`unknown`)  | `--unknown`     | `#8f8b82` | État |
 | Encre                | `--encre`       | `#141414` | Contour des plantes en 3D |
 | Lumière              | `--lumiere`     | `#f6e4bf` | Lumière chaude sur l'île |
+| Luciole              | `--luciole`     | `#e6f58b` | Les lucioles de nuit, de 19 h à 5 h (heure de Paris) |
 
 Les couleurs d'état sont claires pour rester lisibles dehors sur fond sombre. Reste à vérifier au jardin, en plein jour.
 
