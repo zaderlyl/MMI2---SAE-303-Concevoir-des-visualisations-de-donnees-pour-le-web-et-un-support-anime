@@ -127,6 +127,14 @@ body {
     box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
 }
 .zones[hidden] { display: none; }
+/* À l'ouverture, le menu se déroule de haut en bas. On anime clip-path et pas transform :
+   sur ordinateur, transform sert déjà à centrer le menu sous le bouton.
+   Les marges négatives du clip laissent passer l'ombre sur les côtés et en bas. */
+.zones:not([hidden]) { animation: zones-deroule 0.24s cubic-bezier(0.2, 0.8, 0.3, 1); }
+@keyframes zones-deroule {
+    from { clip-path: inset(0 -30px 100% -30px); opacity: 0.4; }
+    to { clip-path: inset(0 -30px -40px -30px); opacity: 1; }
+}
 .zones a {
     position: relative;
     padding: 8px 12px 8px 26px;
