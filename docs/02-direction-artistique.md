@@ -62,10 +62,11 @@ Chaque dessin change de forme et de couleur avec sa valeur. Seuls la pluie et le
 
 | Police  | Usage |
 |---------|-------|
-| Lora    | Titres, textes, grands chiffres, verdict |
-| DM Mono | Étiquettes et petites mentions |
+| Satoshi Black | Titres, textes, grands chiffres, verdict |
+| Alpino Light  | L'italique : les noms latins des plantes |
+| DM Mono       | Étiquettes et petites mentions |
 
-Les deux sont servies par le site (dossier `polices/`, licence SIL OFL). En AR, aucun texte n'est écrit en 3D : la police 3D d'A-Frame est floue et sans accents.
+Toutes sont servies par le site (dossier `polices/`, origines et licences dans son README). Lora, la police de départ, a été remplacée par Satoshi. En AR, aucun texte n'est écrit en 3D : la police 3D d'A-Frame est floue et sans accents.
 
 *Reste à fixer : les tailles minimales sur téléphone.*
 

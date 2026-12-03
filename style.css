@@ -1,5 +1,8 @@
-/* ========== Polices, hébergées dans polices/ (licence SIL OFL, voir polices/README.md) ========== */
-/* Lora est une police « variable » : un seul fichier couvre toutes les graisses de 400 à 700 */
+/* ========== Polices, hébergées dans polices/ (origines et licences : polices/README.md) ========== */
+/* DM Mono : les légendes et les chiffres (--mono). Sans ces deux déclarations, chaque appareil prendrait sa propre police à chasse fixe */
+@font-face { font-family: 'DM Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url("polices/dm-mono-400.woff2") format("woff2"); }
+@font-face { font-family: 'DM Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url("polices/dm-mono-500.woff2") format("woff2"); }
+/* Satoshi Black : les titres (--serif). Son italique est remplacé par Alpino Light (les noms latins des plantes) */
 @font-face { font-family: 'Alpino-Light'; font-style: normal; font-weight: 400 700; font-display: swap; src: url("polices/Alpino-Light.woff2") format("woff2"); }
 @font-face { font-family: 'Alpino-Regular'; font-style: normal; font-weight: 400 700; font-display: swap; src: url("polices/Alpino-Regular.woff2") format("woff2"); }
 @font-face { font-family: 'Satoshi-Black'; font-style: italic; font-weight: 400 700; font-display: swap; src: url("polices/Alpino-Light.woff2") format("woff2"); }
