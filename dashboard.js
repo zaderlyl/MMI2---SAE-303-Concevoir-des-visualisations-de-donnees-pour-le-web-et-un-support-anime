@@ -10,7 +10,6 @@ const elements = {
     temperature: document.querySelector('#temperature'),
     humiditeSemaine: document.querySelector('#humidite-semaine'),
     tendance: document.querySelector('#tendance'),
-    grapheSemaine: document.querySelector('#graphe-semaine'),
     legendeSemaine: document.querySelector('#legende-semaine'),
     thermometre: document.querySelector('#thermometre'),
     tempVerdict: document.querySelector('#temp-verdict'),
@@ -156,7 +155,7 @@ elements.zones.addEventListener('click', (evenement) => {
 const INFOS = {
     'humidite-semaine': {
         titre: 'Humidité · 7 jours',
-        texte: 'L\'humidité moyenne du sol sur les 7 derniers jours et sa tendance. La courbe suit chaque jour de la semaine (un point par jour) devant la zone idéale des plantes, et la flèche à droite marque la mesure du moment.',
+        texte: 'L\'humidité moyenne du sol sur les 7 derniers jours et sa tendance, avec la zone idéale des plantes de la zone.',
     },
     temperature: {
         titre: 'Température du sol',
@@ -349,7 +348,6 @@ function afficherMassif(vue) {
     elements.zoneCommune.textContent = zone ? 'Zone idéale ' + zone.min + ' à ' + zone.max + '\u00a0%' : '';
     elements.humiditeSemaine.textContent = formaterValeur(humidite, 1);
     elements.temperature.textContent = formaterValeur(temperature, 1);
-    etatSemaine.humiditeActuelle = humidite ? humidite.v : null;
     etatSemaine.temperatureActuelle = temperature ? temperature.v : null;
     majGraphiques();
 
@@ -362,22 +360,22 @@ function afficherMassif(vue) {
     });
 }
 
-// Les anneaux ont besoin de deux lectures : la semaine (l'historique) et la mesure du moment (le massif).
-// Elles arrivent séparément : chacune met à jour sa part de l'état, puis les deux anneaux se redessinent.
-// La semaine vaut undefined tant qu'on lit, null si la lecture a échoué : les anneaux disent lequel.
-const etatSemaine = { humidite: undefined, temperature: undefined, zone: null, humiditeActuelle: null, temperatureActuelle: null };
+// Le thermomètre a besoin de deux lectures : la semaine (l'historique) et la mesure du moment (le massif).
+// Elles arrivent séparément : chacune met à jour sa part de l'état, puis le graphique se redessine.
+// La semaine vaut undefined tant qu'on lit, null si la lecture a échoué : le graphique dit lequel.
+const etatSemaine = { temperature: undefined, zone: null, temperatureActuelle: null };
 
 function majGraphiques() {
     const etat = etatSemaine;
     const situation = situerTemperature(etat.temperature, etat.temperatureActuelle);
     elements.tempVerdict.dataset.situation = situation ? situation.classe : '';
     elements.tempVerdict.textContent = situation ? situation.verdict : '';
-    elements.legendeSemaine.textContent = dessinerSemaineHumidite(elements.grapheSemaine, etat.humidite, etat.zone, etat.humiditeActuelle);
+    const zone = etat.zone;
+    elements.legendeSemaine.textContent = zone && zone.min !== null && zone.max !== null ? 'Zone idéale : ' + zone.min + ' à ' + zone.max + ' %' : '';
     dessinerThermometre(elements.thermometre, etat.temperature, etat.temperatureActuelle);
 }
 
 function afficherSemaine(semaine, zone) {
-    etatSemaine.humidite = semaine && semaine.humidite;
     etatSemaine.temperature = semaine && semaine.temperature;
     etatSemaine.zone = zone;
     majGraphiques();
@@ -454,8 +452,7 @@ function afficherPanne(avecValeurs) {
     elements.etatSol.textContent = LIBELLES_ETAT.unknown;
     elements.temperature.textContent = '—';
     elements.humiditeSemaine.textContent = '—';
-    etatSemaine.humiditeActuelle = null; // en panne, les anneaux ne gardent pas une mesure périmée
-    etatSemaine.temperatureActuelle = null;
+    etatSemaine.temperatureActuelle = null; // en panne, le thermomètre ne garde pas une mesure périmée
     let message = 'Impossible de joindre l\'API du jardin. Nouvel essai dans une minute.';
     if (zoneInconnue) message = 'La zone « ' + zoneAffichee + ' » n\'existe pas. Choisissez une zone dans la liste en haut de la page.';
     // L'API accepte 120 requêtes par minute pour tout le réseau (toute la salle) : elle se libère seule

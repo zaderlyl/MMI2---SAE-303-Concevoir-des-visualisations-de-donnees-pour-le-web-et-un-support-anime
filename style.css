@@ -412,21 +412,11 @@ body {
 .graphe-axe { stroke: var(--texte); stroke-width: 1; opacity: 0.12; }
 .repere-maintenant { fill: var(--texte); }
 
-/* L'humidité : une courbe lissée, un point par jour de la couleur de son état, aujourd'hui entouré */
-.semaine-zone { fill: color-mix(in srgb, var(--ok) 22%, transparent); }
-.semaine-zone-texte { fill: color-mix(in srgb, var(--ok) 75%, var(--texte-doux)); }
-.courbe-ligne { fill: none; stroke: var(--texte); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0.9; }
-.courbe-point { stroke: var(--tuile); stroke-width: 2; }
-.courbe-touche { fill: transparent; }
-.courbe-point-vide { fill: none; stroke: var(--texte-doux); stroke-width: 1; stroke-dasharray: 2 2; }
-.courbe-jour.aujourdhui .courbe-point { stroke: var(--texte); }
-.courbe-jour.aujourdhui .graphe-legende { fill: var(--texte); }
-.courbe-jour:hover .courbe-point { filter: brightness(1.25); }
-
-/* ---------- La tuile Humidité en carte-chiffre : picto, libellé, grand chiffre, tendance, et une branche en filigrane ---------- */
-.tuile-kpi { position: relative; overflow: hidden; }
-.tuile-kpi > :not(.feuille-filigrane) { position: relative; } /* au-dessus de la branche */
+/* ---------- La tuile Humidité en carte-chiffre : picto, libellé, grand chiffre, tendance, une branche et de l'herbe en filigrane ---------- */
+.tuile-kpi { position: relative; overflow: hidden; min-height: 230px; }
+.tuile-kpi > :not(svg) { position: relative; } /* le texte passe au-dessus des décors (branche et herbe) */
 .feuille-filigrane { position: absolute; top: 0; right: 0; width: 46%; max-width: 120px; height: auto; opacity: 0.55; pointer-events: none; }
+.herbe-filigrane { position: absolute; right: 0; bottom: 0; width: 64%; max-width: 200px; height: auto; opacity: 0.9; pointer-events: none; }
 .tuile-titre.kpi-titre {
     display: grid;
     grid-template-columns: 1fr auto;
@@ -443,8 +433,6 @@ body {
 .kpi-titre .picto-kpi { grid-column: 1 / -1; width: 34px; height: 34px; margin-bottom: 8px; }
 .tuile-kpi .grand-chiffre { font-size: 2.6rem; letter-spacing: -0.02em; }
 .tuile-kpi #tendance { margin-top: 6px; color: var(--ok); font-weight: 500; }
-/* Écran bas, page figée à la hauteur de la fenêtre : le picto cède sa place au graphique */
-@media (min-width: 1100px) and (max-height: 760px) { .kpi-titre .picto-kpi { display: none; } }
 
 /* La température : le tube éteint, le liquide de la couleur du moment, deux facettes pour le relief */
 .thermo-vide { fill: color-mix(in srgb, var(--texte) 9%, transparent); stroke: color-mix(in srgb, var(--texte) 22%, transparent); stroke-width: 1; }
@@ -455,17 +443,10 @@ body {
 .thermo-jour.aujourdhui .graphe-legende { fill: var(--texte); }
 .thermo-jour:hover .thermo-barre { filter: brightness(1.25); }
 
-/* L'entrée (seulement quand les valeurs changent, graphiques.js) : la courbe se trace, le liquide monte, les jours arrivent un à un */
-.graphe-entre .courbe-ligne { stroke-dasharray: 1; animation: tracer 1.1s cubic-bezier(0.6, 0, 0.2, 1) both; }
-.graphe-entre .courbe-aire { animation: apparaitre-doux 0.8s 0.5s both; }
-.graphe-entre :is(.courbe-point, .courbe-jour .graphe-chiffre) { animation: apparaitre-doux 0.4s calc(0.3s + var(--i) * 140ms) both; }
+/* L'entrée (seulement quand les valeurs changent, graphiques.js) : le liquide monte, les jours arrivent un à un */
 .graphe-entre .thermo-colonne { transform-box: fill-box; transform-origin: bottom; animation: monter 0.9s cubic-bezier(0.6, 0, 0.2, 1) both; }
 .graphe-entre .thermo-barre { animation: apparaitre-doux 0.5s calc(0.4s + var(--i) * 80ms) both; }
 .graphe-entre .repere-maintenant { animation: apparaitre-doux 0.5s 0.9s both; }
-@keyframes tracer {
-    from { stroke-dashoffset: 1; }
-    to { stroke-dashoffset: 0; }
-}
 @keyframes monter {
     from { transform: scaleY(0); }
 }

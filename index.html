@@ -113,10 +113,28 @@
                     <use href="#feuille-facettes" transform="translate(50 128) rotate(-175) scale(0.9)"/>
                     <use href="#feuille-facettes" transform="translate(50 128) rotate(-120) scale(0.7)"/>
                 </svg>
+                <!-- De l'herbe low-poly dans le coin du bas, en filigrane aussi : deux tons par lame, pour le relief -->
+                <svg class="herbe-filigrane" viewBox="0 0 160 72" aria-hidden="true" focusable="false">
+                    <defs>
+                        <g id="lame-claire"><polygon fill="#5a8f68" points="-5,0 0,0 0,-100"/><polygon fill="#3f6b4f" points="0,0 5,0 0,-100"/></g>
+                        <g id="lame-sombre"><polygon fill="#3f6b4f" points="-5,0 0,0 0,-100"/><polygon fill="#2d4a3a" points="0,0 5,0 0,-100"/></g>
+                    </defs>
+                    <use href="#lame-sombre" transform="translate(14 74) rotate(-14) scale(0.8 0.28)"/>
+                    <use href="#lame-claire" transform="translate(26 74) rotate(-6) scale(1 0.38)"/>
+                    <use href="#lame-sombre" transform="translate(40 74) rotate(8) scale(0.9 0.53)"/>
+                    <use href="#lame-claire" transform="translate(52 74) rotate(-10) scale(1 0.62)"/>
+                    <use href="#lame-sombre" transform="translate(66 74) rotate(4) scale(0.9 0.43)"/>
+                    <use href="#lame-claire" transform="translate(80 74) rotate(12) scale(1 0.57)"/>
+                    <use href="#lame-sombre" transform="translate(94 74) rotate(-4) scale(0.85 0.37)"/>
+                    <use href="#lame-claire" transform="translate(108 74) rotate(10) scale(1 0.48)"/>
+                    <use href="#lame-sombre" transform="translate(122 74) rotate(18) scale(0.9 0.34)"/>
+                    <use href="#lame-claire" transform="translate(136 74) rotate(8) scale(0.8 0.25)"/>
+                    <use href="#lame-sombre" transform="translate(148 74) rotate(-12) scale(0.8 0.19)"/>
+                    <polygon fill="#26402f" points="0,72 22,66 46,70 72,65 100,69 130,64 160,68 160,72"/>
+                </svg>
                 <h2 class="tuile-titre kpi-titre" aria-label="Humidité · 7 jours"><img class="picto-kpi" src="assets/low-poly/picto-humidite.svg" alt="">Humidité · 7 jours<button type="button" class="info" data-info="humidite-semaine" aria-label="Plus d'infos : Humidité · 7 jours" aria-haspopup="dialog">?</button></h2>
                 <p class="grand-chiffre" id="humidite-semaine">—</p>
                 <p class="etiquette" id="tendance"></p>
-                <svg id="graphe-semaine" class="graphe" viewBox="0 0 220 150" role="img" aria-label="Humidité du sol sur 7 jours : une barre par jour, la zone idéale en bande derrière, et un repère pour la mesure du moment"></svg>
                 <p class="etiquette" id="legende-semaine"></p>
             </section>
 
