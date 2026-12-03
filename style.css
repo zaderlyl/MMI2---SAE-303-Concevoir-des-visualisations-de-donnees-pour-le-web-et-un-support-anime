@@ -423,6 +423,29 @@ body {
 .courbe-jour.aujourdhui .graphe-legende { fill: var(--texte); }
 .courbe-jour:hover .courbe-point { filter: brightness(1.25); }
 
+/* ---------- La tuile Humidité en carte-chiffre : picto, libellé, grand chiffre, tendance, et une branche en filigrane ---------- */
+.tuile-kpi { position: relative; overflow: hidden; }
+.tuile-kpi > :not(.feuille-filigrane) { position: relative; } /* au-dessus de la branche */
+.feuille-filigrane { position: absolute; top: 0; right: 0; width: 46%; max-width: 120px; height: auto; opacity: 0.55; pointer-events: none; }
+.tuile-titre.kpi-titre {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    margin: 0 0 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--texte-doux);
+    font-size: 0.95rem;
+    font-weight: 500;
+}
+.kpi-titre .picto-kpi { grid-column: 1 / -1; width: 34px; height: 34px; margin-bottom: 8px; }
+.tuile-kpi .grand-chiffre { font-size: 2.6rem; letter-spacing: -0.02em; }
+.tuile-kpi #tendance { margin-top: 6px; color: var(--ok); font-weight: 500; }
+/* Écran bas, page figée à la hauteur de la fenêtre : le picto cède sa place au graphique */
+@media (min-width: 1100px) and (max-height: 760px) { .kpi-titre .picto-kpi { display: none; } }
+
 /* La température : le tube éteint, le liquide de la couleur du moment, deux facettes pour le relief */
 .thermo-vide { fill: color-mix(in srgb, var(--texte) 9%, transparent); stroke: color-mix(in srgb, var(--texte) 22%, transparent); stroke-width: 1; }
 .thermo-facette-claire { fill: #fff; opacity: 0.2; }

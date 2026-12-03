@@ -156,11 +156,11 @@ elements.zones.addEventListener('click', (evenement) => {
 const INFOS = {
     'humidite-semaine': {
         titre: 'Humidité · 7 jours',
-        texte: 'L\'humidité moyenne du sol sur les 7 derniers jours et sa tendance. L\'anneau situe la mesure du moment par rapport à la zone idéale des plantes, et les petits points résument chaque jour de la semaine.',
+        texte: 'L\'humidité moyenne du sol sur les 7 derniers jours et sa tendance. La courbe suit chaque jour de la semaine (un point par jour) devant la zone idéale des plantes, et la flèche à droite marque la mesure du moment.',
     },
     temperature: {
         titre: 'Température du sol',
-        texte: 'La température du sol mesurée par la sonde. La jauge la situe dans la semaine : entre le jour le plus frais et le jour le plus chaud des jours précédents, aujourd\'hui exclu.',
+        texte: 'La température du sol mesurée par la sonde. Le thermomètre montre la mesure du moment, et chaque barre la plage d\'un jour (du plus froid au plus chaud) sur la même échelle de 0 à 32 °C. La phrase au-dessus la compare à la semaine, aujourd\'hui exclu.',
     },
     humidite: {
         titre: 'Humidité du sol',

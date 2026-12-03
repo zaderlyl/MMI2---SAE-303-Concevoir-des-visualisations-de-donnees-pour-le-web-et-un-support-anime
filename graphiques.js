@@ -218,7 +218,7 @@ function dessinerSemaineHumidite(svg, jours, zone, actuelle) {
     // Le fondu sous la courbe : la couleur du texte, qui s'éteint vers le bas
     const fondu = creerElement('linearGradient', { id: 'fondu-humidite', x1: 0, y1: 0, x2: 0, y2: 1 });
     fondu.append(
-        creerElement('stop', { offset: 0, 'stop-color': 'var(--texte)', 'stop-opacity': 0.26 }),
+        creerElement('stop', { offset: 0, 'stop-color': 'var(--texte)', 'stop-opacity': 0.18 }),
         creerElement('stop', { offset: 1, 'stop-color': 'var(--texte)', 'stop-opacity': 0 }),
     );
     const defs = creerElement('defs');

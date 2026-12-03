@@ -91,8 +91,29 @@
 
         <!-- Colonne de gauche : la semaine du sol -->
         <div class="colonne colonne-gauche">
-            <section class="tuile tuile-semaine">
-                <h2 class="tuile-titre" aria-label="Humidité · 7 jours">Humidité · 7 jours<button type="button" class="info" data-info="humidite-semaine" aria-label="Plus d'infos : Humidité · 7 jours" aria-haspopup="dialog">?</button></h2>
+            <section class="tuile tuile-semaine tuile-kpi">
+                <!-- Une branche low-poly en filigrane, dans le coin : décor seulement -->
+                <svg class="feuille-filigrane" viewBox="0 0 120 150" aria-hidden="true" focusable="false">
+                    <defs>
+                        <g id="feuille-facettes">
+                            <polygon fill="#4a7a5a" points="0,0 -11,-13 0,-18"/>
+                            <polygon fill="#3f6b4f" points="0,-18 -11,-13 -7,-28"/>
+                            <polygon fill="#558a64" points="0,-18 -7,-28 0,-42"/>
+                            <polygon fill="#2d4a3a" points="0,0 11,-13 0,-18"/>
+                            <polygon fill="#355a45" points="0,-18 11,-13 7,-28"/>
+                            <polygon fill="#2a4535" points="0,-18 7,-28 0,-42"/>
+                        </g>
+                    </defs>
+                    <polyline points="122,-4 104,30 86,66 66,98 50,128" fill="none" stroke="#3a5f49" stroke-width="2.4" stroke-linejoin="bevel"/>
+                    <use href="#feuille-facettes" transform="translate(104 30) rotate(-130)"/>
+                    <use href="#feuille-facettes" transform="translate(86 66) rotate(-115) scale(1.05)"/>
+                    <use href="#feuille-facettes" transform="translate(86 66) rotate(125) scale(0.9)"/>
+                    <use href="#feuille-facettes" transform="translate(66 98) rotate(-140) scale(0.95)"/>
+                    <use href="#feuille-facettes" transform="translate(66 98) rotate(110) scale(0.8)"/>
+                    <use href="#feuille-facettes" transform="translate(50 128) rotate(-175) scale(0.9)"/>
+                    <use href="#feuille-facettes" transform="translate(50 128) rotate(-120) scale(0.7)"/>
+                </svg>
+                <h2 class="tuile-titre kpi-titre" aria-label="Humidité · 7 jours"><img class="picto-kpi" src="assets/low-poly/picto-humidite.svg" alt="">Humidité · 7 jours<button type="button" class="info" data-info="humidite-semaine" aria-label="Plus d'infos : Humidité · 7 jours" aria-haspopup="dialog">?</button></h2>
                 <p class="grand-chiffre" id="humidite-semaine">—</p>
                 <p class="etiquette" id="tendance"></p>
                 <svg id="graphe-semaine" class="graphe" viewBox="0 0 220 150" role="img" aria-label="Humidité du sol sur 7 jours : une barre par jour, la zone idéale en bande derrière, et un repère pour la mesure du moment"></svg>
