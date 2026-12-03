@@ -1263,20 +1263,45 @@ body {
 /* ar.html?simulation : un fond fixe à la place de la vidéo de la caméra */
 .simulation #ar { background: var(--tuile-scene); }
 /* Les commandes et le panneau passent devant la caméra : positionnés, et placés après #ar dans le HTML */
+/* Même habillage que le dashboard : coins de 8 px (6 px pour les boutons), fond des tuiles, bordure,
+   vert forêt pour l'action. Les fonds restent presque opaques : en plein soleil, la vidéo brouillerait le texte. */
 .retour, #statut {
     position: fixed;
     padding: 8px 14px;
-    border-radius: 999px;
-    background: rgba(25, 25, 25, 0.8); /* --fond, un peu transparent */
     color: var(--texte);
-    font-family: var(--mono);
     font-size: 0.95rem; /* lisible dehors, téléphone tendu */
     text-decoration: none;
 }
-/* La zone de toucher d'un doigt : 44 px de haut */
-.retour { top: 12px; left: 12px; display: inline-flex; align-items: center; min-height: 44px; }
+/* Le retour : le logo, et le vert du bouton « Voir en AR » qui a mené ici. La zone de toucher fait 44 px de haut */
+.retour {
+    top: 12px;
+    left: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding-left: 8px;
+    border: 1px solid var(--foret);
+    border-radius: 6px;
+    background: var(--foret);
+    font-weight: 700;
+}
+.retour:hover, .retour:focus-visible { background: var(--terre); border-color: var(--terre); }
+.retour img { display: block; }
 /* Le message peut être long (caméra refusée) : il passe à la ligne au lieu de déborder de l'écran */
-#statut { bottom: 24px; left: 50%; transform: translateX(-50%); margin: 0; width: max-content; max-width: calc(100% - 24px); text-align: center; border-radius: 18px; }
+#statut {
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    width: max-content;
+    max-width: calc(100% - 24px);
+    border: 1px solid var(--bordure);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--tuile) 94%, transparent);
+    font-family: var(--mono);
+    text-align: center;
+}
 #statut[hidden] { display: none; }
 
 /* Le cadre de visée : quatre coins au centre de l'écran tant qu'aucun tracker n'est vu.
@@ -1291,7 +1316,7 @@ body {
     transform: translate(-50%, -50%);
     pointer-events: none;
     --coin: 28px;
-    --trait: 3px solid rgba(255, 255, 255, 0.85);
+    --trait: 3px solid var(--texte); /* le blanc cassé du texte, comme les traits de l'arbre */
 }
 #viseur[hidden] { display: none; }
 #viseur span { position: absolute; inset: 0; }
@@ -1337,8 +1362,8 @@ body {
     gap: 8px;
     padding: 8px 12px;
     border: 1px solid var(--bordure);
-    border-radius: 999px;
-    background: rgba(25, 25, 25, 0.94);
+    border-radius: 8px; /* les coins des fiches du dashboard */
+    background: color-mix(in srgb, var(--tuile) 94%, transparent);
     color: var(--texte);
     font: inherit;
     cursor: pointer;
@@ -1354,28 +1379,8 @@ body {
 /* Le message seul (lecture en cours, mesures indisponibles) : il informe, il ne se touche pas */
 .noeud-message .bulle { cursor: default; }
 
-/* La carte d'une plante touchée dans l'arbre, en bas de l'écran.
-   Fond presque opaque : en plein soleil, un fond transparent laisse la vidéo brouiller le texte. */
-#panneau {
-    position: fixed;
-    left: 50%;
-    bottom: 12px;
-    transform: translateX(-50%);
-    width: min(420px, calc(100% - 24px));
-    max-height: 45vh;
-    overflow: auto;
-    padding: 4px 16px;
-    border: 1px solid var(--bordure);
-    border-radius: 16px;
-    background: rgba(25, 25, 25, 0.94);
-}
+/* La plante touchée dans l'arbre : la vue plante du dashboard (.vue-plante, plus haut), en plein écran.
+   Identité en bas à gauche, mesures en bas à droite (empilées sur téléphone), sur le même dégradé sombre :
+   il garde le texte lisible sur la vidéo, même dehors. Les touchers passent au travers, sauf sur le texte. */
+#panneau { position: fixed; inset: 0; pointer-events: none; }
 #panneau[hidden] { display: none; }
-
-.carte-ar { display: grid; gap: 6px; align-content: start; padding: 12px 0; }
-.carte-ar[data-etat="ok"] { --couleur-etat: var(--ok); }
-.carte-ar[data-etat="dry"] { --couleur-etat: var(--dry); }
-.carte-ar[data-etat="wet"] { --couleur-etat: var(--wet); }
-.carte-ar[data-etat="unknown"] { --couleur-etat: var(--unknown); }
-.carte-ar .vp-nom { font-size: 1.3rem; }
-.carte-ar .vp-latin { margin: 0; }
-.carte-ar .vp-valeur { font-size: 2rem; }
