@@ -19,6 +19,7 @@ const elements = {
     etatDonnees: document.querySelector('#etat-donnees'),
     fraicheur: document.querySelector('#fraicheur'),
     alerte: document.querySelector('#alerte'),
+    alerteTexte: document.querySelector('#alerte-texte'),
     nombrePlants: document.querySelector('#nombre-plants'),
     fiches: document.querySelector('#fiches'),
     modeleFiche: document.querySelector('#modele-fiche'),
@@ -150,6 +151,62 @@ elements.zones.addEventListener('click', (evenement) => {
     ouvrirMenuZones(false);
     changerDeZone(demandee, true);
 });
+
+// Les info-bulles des tuiles : un « ? » ouvre l'explication de la mesure, et un lien pour aller plus loin
+const INFOS = {
+    'humidite-semaine': {
+        titre: 'Humidité · 7 jours',
+        texte: 'L\'humidité moyenne du sol sur les 7 derniers jours et sa tendance. L\'anneau situe la mesure du moment par rapport à la zone idéale des plantes, et les petits points résument chaque jour de la semaine.',
+    },
+    temperature: {
+        titre: 'Température du sol',
+        texte: 'La température du sol mesurée par la sonde. La jauge la situe dans la semaine : entre le jour le plus frais et le jour le plus chaud des jours précédents, aujourd\'hui exclu.',
+    },
+    humidite: {
+        titre: 'Humidité du sol',
+        texte: 'La part d\'eau contenue dans le sol, en pourcentage. La zone idéale est la plage où toutes les plantes de la zone se portent bien : le plus haut des minimums et le plus bas des maximums.',
+        lien: 'https://fr.wikipedia.org/wiki/Point_de_fl%C3%A9trissement_permanent',
+    },
+    uv: {
+        titre: 'Indice UV',
+        texte: 'L\'intensité du rayonnement ultraviolet du soleil, de 0 (nul) à 11 et plus (extrême).',
+        lien: 'https://fr.wikipedia.org/wiki/Indice_UV',
+    },
+    meteo: {
+        titre: 'Météo',
+        texte: 'Le temps du moment, lu sur la station météo du jardin de l\'IUT.',
+    },
+    vent: {
+        titre: 'Vent',
+        texte: 'La vitesse et la direction du vent à la station météo, avec la rafale la plus forte et le maximum du jour. Les mots (calme, brise légère…) suivent l\'échelle de Beaufort.',
+        lien: 'https://fr.wikipedia.org/wiki/%C3%89chelle_de_Beaufort',
+    },
+};
+
+const infoBulle = document.querySelector('#info-bulle');
+for (const bouton of document.querySelectorAll('.info[data-info]')) {
+    bouton.addEventListener('click', () => {
+        const info = INFOS[bouton.dataset.info];
+        if (!info) return;
+        if (infoBulle.matches(':popover-open') && infoBulle.dataset.pour === bouton.dataset.info) {
+            infoBulle.hidePopover(); // un second clic sur le même « ? » la referme
+            return;
+        }
+        infoBulle.dataset.pour = bouton.dataset.info;
+        document.querySelector('#info-titre').textContent = info.titre;
+        document.querySelector('#info-texte').textContent = info.texte;
+        const lien = document.querySelector('#info-lien');
+        lien.hidden = !info.lien;
+        if (info.lien) lien.href = info.lien;
+        infoBulle.showPopover();
+        // Posée sous le « ? », sans dépasser de l'écran
+        const place = bouton.getBoundingClientRect();
+        const largeur = infoBulle.offsetWidth;
+        const gauche = Math.min(Math.max(8, place.right - largeur), window.innerWidth - largeur - 8);
+        infoBulle.style.left = gauche + 'px';
+        infoBulle.style.top = place.bottom + 8 + 'px';
+    });
+}
 
 // La fenêtre « À propos » : un <dialog> natif, qui se ferme avec Échap, le bouton × ou un clic sur le fond
 const fenetreAPropos = document.querySelector('#a-propos');
@@ -387,9 +444,12 @@ function afficherPanne(avecValeurs) {
     dessinerVueIle([], { humidite: null, temperature: null, etat: 'unknown' });
 }
 
+// « Réessayer » : relit tout de suite au lieu d'attendre la prochaine minute
+document.querySelector('#alerte-reessayer').addEventListener('click', actualiser);
+
 function definirAlerte(message) {
     // On n'écrit que si le texte change : un lecteur d'écran ne le répète pas à chaque redessin
-    if (elements.alerte.textContent !== message) elements.alerte.textContent = message;
+    if (elements.alerteTexte.textContent !== message) elements.alerteTexte.textContent = message;
     elements.alerte.hidden = !message;
 }
 

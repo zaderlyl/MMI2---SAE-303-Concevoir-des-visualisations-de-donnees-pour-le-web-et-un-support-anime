@@ -4,6 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Herbier connecté · T10 Nord-est</title>
+    <meta name="description" content="Les mesures du sol du jardin de l'IUT de Béziers en direct : humidité, température, météo et plants, zone par zone.">
+    <meta name="theme-color" content="#191919">
+    <!-- L'aperçu quand le lien est partagé (pas d'image pour l'instant : elle viendra avec le logo) -->
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="fr_FR">
+    <meta property="og:site_name" content="Herbier connecté">
+    <meta property="og:title" content="Herbier connecté · Jardin de l'IUT de Béziers">
+    <meta property="og:description" content="Les mesures du sol du jardin en direct : humidité, température, météo et plants, zone par zone.">
     <link rel="icon" href="data:,">
     <!-- Les polices sont servies par le site lui-même (dossier polices/) : plus d'appel à Google Fonts -->
     <link rel="preload" href="polices/lora.woff2" as="font" type="font/woff2" crossorigin>
@@ -45,6 +53,13 @@
         </div>
     </header>
 
+    <!-- L'info-bulle des tuiles : une seule, remplie par dashboard.js au clic sur un « ? » -->
+    <div id="info-bulle" class="info-bulle" popover role="dialog" aria-labelledby="info-titre">
+        <p class="info-titre" id="info-titre"></p>
+        <p class="info-texte" id="info-texte"></p>
+        <a class="info-lien" id="info-lien" target="_blank" rel="noopener" hidden>En savoir plus ↗</a>
+    </div>
+
     <!-- La fenêtre « À propos » : le contexte du projet, le groupe, les sources et les outils -->
     <dialog id="a-propos" class="a-propos" aria-labelledby="a-propos-titre">
         <form method="dialog" class="a-propos-entete">
@@ -64,14 +79,17 @@
         </p>
     </dialog>
 
-    <p id="alerte" class="alerte" role="status" hidden></p>
+    <div id="alerte" class="alerte" role="status" hidden>
+        <p id="alerte-texte" class="alerte-texte"></p>
+        <button type="button" id="alerte-reessayer" class="alerte-reessayer">Réessayer</button>
+    </div>
 
     <main class="tableau" aria-labelledby="verdict">
 
         <!-- Colonne de gauche : la semaine du sol -->
         <div class="colonne colonne-gauche">
             <section class="tuile tuile-semaine">
-                <h2 class="tuile-titre">Humidité · 7 jours</h2>
+                <h2 class="tuile-titre" aria-label="Humidité · 7 jours">Humidité · 7 jours<button type="button" class="info" data-info="humidite-semaine" aria-label="Plus d'infos : Humidité · 7 jours" aria-haspopup="dialog">?</button></h2>
                 <p class="grand-chiffre" id="humidite-semaine">—</p>
                 <p class="etiquette" id="tendance"></p>
                 <svg id="anneau-humidite" class="graphe" viewBox="0 0 220 150" role="img" aria-label="Anneau de l'humidité du sol : la mesure du moment, la zone idéale marquée dessus, et l'état des 7 derniers jours dessous"></svg>
@@ -79,7 +97,7 @@
             </section>
 
             <section class="tuile tuile-temperature">
-                <h2 class="tuile-titre terre"><img class="picto-titre" src="assets/low-poly/picto-temperature.svg" alt="">Température du sol</h2>
+                <h2 class="tuile-titre terre" aria-label="Température du sol"><img class="picto-titre" src="assets/low-poly/picto-temperature.svg" alt="">Température du sol<button type="button" class="info" data-info="temperature" aria-label="Plus d'infos : Température du sol" aria-haspopup="dialog">?</button></h2>
                 <p class="grand-chiffre" id="temperature">—</p>
                 <p class="etiquette temp-verdict" id="temp-verdict"></p>
                 <svg id="anneau-temperature" class="graphe" viewBox="0 0 220 150" role="img" aria-label="Anneau de la température du sol de 0 à 32 degrés : la plage des 7 derniers jours allumée, et un point sur la mesure du moment"></svg>
@@ -143,7 +161,7 @@
         <!-- Colonne de droite : le sol maintenant, puis la météo -->
         <div class="colonne colonne-droite">
             <section class="tuile tuile-jauge">
-                <h2 class="tuile-titre"><img class="picto-titre" src="assets/low-poly/picto-humidite.svg" alt="">Humidité du sol</h2>
+                <h2 class="tuile-titre" aria-label="Humidité du sol"><img class="picto-titre" src="assets/low-poly/picto-humidite.svg" alt="">Humidité du sol<button type="button" class="info" data-info="humidite" aria-label="Plus d'infos : Humidité du sol" aria-haspopup="dialog">?</button></h2>
                 <div class="sol-corps">
                     <svg id="goutte-sol" viewBox="0 0 150 150" role="img" aria-label="Humidité du sol"></svg>
                     <div>
@@ -155,14 +173,14 @@
 
             <div class="duo">
                 <section class="tuile meteo tuile-uv" data-niveau="inconnu">
-                    <h2 class="tuile-titre terre">Indice UV</h2>
+                    <h2 class="tuile-titre terre" aria-label="Indice UV">Indice UV<button type="button" class="info" data-info="uv" aria-label="Plus d'infos : Indice UV" aria-haspopup="dialog">?</button></h2>
                     <svg id="soleil" viewBox="-54 -54 108 108" aria-hidden="true"></svg>
                     <p class="meteo-valeur" id="uv-valeur">—</p>
                     <p class="meteo-niveau" id="uv-niveau">Lecture…</p>
                 </section>
 
                 <section class="tuile meteo tuile-pluie" data-niveau="inconnu">
-                    <h2 class="tuile-titre">Météo</h2>
+                    <h2 class="tuile-titre" aria-label="Météo">Météo<button type="button" class="info" data-info="meteo" aria-label="Plus d'infos : Météo" aria-haspopup="dialog">?</button></h2>
                     <svg id="nuage" viewBox="0 0 100 84" aria-hidden="true"></svg>
                     <div class="intensite" aria-hidden="true"><span></span><span></span><span></span></div>
                     <p class="meteo-valeur" id="pluie-intensite">—</p>
@@ -175,7 +193,7 @@
             </div>
 
             <section class="tuile meteo tuile-vent" data-niveau="inconnu">
-                <h2 class="tuile-titre terre">Vent</h2>
+                <h2 class="tuile-titre terre" aria-label="Vent">Vent<button type="button" class="info" data-info="vent" aria-label="Plus d'infos : Vent" aria-haspopup="dialog">?</button></h2>
                 <div class="vent-corps">
                     <div class="vent-contenu">
                         <svg id="boussole" viewBox="-62 -62 124 124" aria-hidden="true"></svg>

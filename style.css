@@ -281,7 +281,7 @@ body {
 @media (min-width: 1100px) {
     .entete {
         display: grid;
-        grid-template-columns: 1fr auto 1fr;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
         gap: 24px;
         min-height: 64px;
         padding: 0 24px;
@@ -296,9 +296,9 @@ body {
     .zone-long { margin-left: -4px; font-weight: 400; color: var(--texte-doux); }
     .zones { left: 50%; transform: translateX(-50%); min-width: 270px; }
 
-    .entete-droite { display: flex; align-items: center; justify-self: end; gap: 18px; min-width: 0; }
+    .entete-droite { display: flex; align-items: center; justify-content: flex-end; gap: 18px; min-width: 0; }
     .statut { display: flex; align-items: center; gap: 16px; margin: 0; min-width: 0; }
-    .verdict { padding: 6px 14px; border: 1px solid var(--bordure); border-radius: 999px; background: var(--fond); font-size: 0.88rem; font-weight: 600; }
+    .verdict { min-width: 0; padding: 6px 14px; border: 1px solid var(--bordure); border-radius: 999px; background: var(--fond); font-size: 0.88rem; font-weight: 600; }
     .lien-apropos { padding: 8px 0 8px 18px; border-left: 1px solid var(--bordure); border-radius: 0; text-decoration: none; }
     .bouton-ar { display: none; }
 }
@@ -330,6 +330,49 @@ body {
     font-weight: 700;
 }
 .tuile-titre.terre { background: var(--terre); }
+/* Le titre d'une tuile porte un « ? » à droite : il ouvre l'info-bulle de la mesure */
+.tuile-titre:has(.info) { display: flex; align-items: center; }
+.tuile-titre .picto-titre { flex: none; vertical-align: baseline; }
+.info {
+    position: relative;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: -1px 0 -1px auto;
+    padding: 0;
+    border: 1px solid color-mix(in srgb, var(--texte) 45%, transparent);
+    border-radius: 50%;
+    background: none;
+    color: var(--texte);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0.75;
+    transition: opacity 0.2s, background 0.2s;
+}
+/* Une zone de toucher plus large que le rond, pour le doigt */
+.info::before { content: ''; position: absolute; inset: -9px; }
+.info:hover, .info:focus-visible, .info[aria-expanded='true'] { opacity: 1; background: color-mix(in srgb, var(--texte) 18%, transparent); }
+.info:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
+
+.info-bulle {
+    position: fixed;
+    inset: auto;
+    width: min(320px, calc(100vw - 16px));
+    margin: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--bordure);
+    border-radius: 8px;
+    background: var(--tuile);
+    color: var(--texte);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+}
+.info-titre { margin: 0 0 6px; font-family: var(--mono); font-size: 0.78rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ok); }
+.info-texte { margin: 0; font-size: 0.92rem; line-height: 1.5; color: var(--texte-doux); }
+.info-lien { display: inline-block; margin-top: 10px; color: var(--ok); font-size: 0.9rem; text-underline-offset: 3px; }
+
 /* Les pictos de Lilian devant le titre (alt vide : le titre dit déjà la même chose) */
 .picto-titre { width: 1.3em; height: 1.3em; margin-right: 6px; vertical-align: -0.3em; }
 
@@ -339,6 +382,8 @@ body {
 /* ========== La semaine du sol : humidité et températures (graphiques.js) ========== */
 .graphe { display: block; width: 100%; flex: 1 1 0; min-height: 96px; margin-top: 6px; }
 .graphe-legende { fill: var(--texte-doux); font-family: var(--mono); font-size: 9px; }
+/* Le message d'attente ou de panne d'un graphique : plus grand, car le dessin est réduit à la taille de la tuile */
+.graphe-message { font-size: 14px; text-anchor: middle; }
 .graphe-chiffre { fill: var(--texte); font-family: var(--mono); font-size: 8.5px; }
 .graphe-chiffre-doux { fill: var(--texte-doux); }
 
@@ -592,6 +637,9 @@ body {
 /* L'alerte flotte en bas à gauche, par-dessus la page : en apparaissant ou en disparaissant
    (« Historique incomplet »…), elle ne pousse plus le tableau vers le bas */
 .alerte {
+    display: flex;
+    align-items: center;
+    gap: 14px;
     position: fixed;
     left: 20px;
     bottom: 20px;
@@ -605,6 +653,21 @@ body {
     font-size: 0.9rem;
 }
 .alerte[hidden] { display: none; }
+.alerte-texte { flex: 1; margin: 0; }
+.alerte-reessayer {
+    flex: none;
+    padding: 5px 12px;
+    border: 1px solid var(--dry);
+    border-radius: 6px;
+    background: none;
+    color: var(--texte);
+    font-family: var(--serif);
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.alerte-reessayer:hover, .alerte-reessayer:focus-visible { background: color-mix(in srgb, var(--dry) 25%, transparent); }
+.alerte-reessayer:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 
 /* ========== Jauges : zone idéale et repère de la valeur ========== */
 .jauge {

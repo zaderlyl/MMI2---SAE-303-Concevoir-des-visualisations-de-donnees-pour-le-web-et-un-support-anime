@@ -132,7 +132,7 @@ function preparerDessin(svg, valeurs, autres, hauteur) {
 function grapheVide(svg, hauteur, jours) {
     delete svg.dataset.signature; // au retour des données, le dessin sera refait (et son entrée rejouée)
     delete svg.dataset.valeurs;
-    svg.replaceChildren(texteSvg(110, hauteur / 2, 'graphe-legende',
+    svg.replaceChildren(texteSvg(110, hauteur / 2, 'graphe-legende graphe-message',
         jours === undefined ? 'Lecture de l\'historique…' : 'Historique indisponible'));
 }
 
