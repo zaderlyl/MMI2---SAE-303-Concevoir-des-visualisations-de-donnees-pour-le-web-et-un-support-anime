@@ -62,10 +62,11 @@ Chaque dessin change de forme et de couleur avec sa valeur. Seuls la pluie et le
 
 | Police  | Usage |
 |---------|-------|
-| Lora    | Titres, textes, grands chiffres, verdict |
+| Satoshi | Titres, textes, grands chiffres, verdict |
+| Alpino  | Italique (noms latins) |
 | DM Mono | Étiquettes et petites mentions |
 
-Les deux sont servies par le site (dossier `polices/`, licence SIL OFL). En AR, aucun texte n'est écrit en 3D : la police 3D d'A-Frame est floue et sans accents.
+Elles sont servies par le site (dossier `polices/`, voir `polices/README.md`). En AR, aucun texte n'est écrit en 3D : la police 3D d'A-Frame est floue et sans accents.
 
 *Reste à fixer : les tailles minimales sur téléphone.*
 

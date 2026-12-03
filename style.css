@@ -1,5 +1,7 @@
 /* ========== Polices, hébergées dans polices/ (licence SIL OFL, voir polices/README.md) ========== */
-/* Lora est une police « variable » : un seul fichier couvre toutes les graisses de 400 à 700 */
+/* DM Mono (étiquettes et petites mentions) : une déclaration par graisse, sinon --mono retombe sur la police du système */
+@font-face { font-family: 'DM Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url("polices/dm-mono-400.woff2") format("woff2"); }
+@font-face { font-family: 'DM Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url("polices/dm-mono-500.woff2") format("woff2"); }
 @font-face { font-family: 'Alpino-Light'; font-style: normal; font-weight: 400 700; font-display: swap; src: url("polices/Alpino-Light.woff2") format("woff2"); }
 @font-face { font-family: 'Alpino-Regular'; font-style: normal; font-weight: 400 700; font-display: swap; src: url("polices/Alpino-Regular.woff2") format("woff2"); }
 @font-face { font-family: 'Satoshi-Black'; font-style: italic; font-weight: 400 700; font-display: swap; src: url("polices/Alpino-Light.woff2") format("woff2"); }
@@ -50,7 +52,7 @@ body {
 .etiquette {
     margin: 0;
     font-family: var(--mono);
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     color: var(--texte-doux);
 }
 
@@ -278,8 +280,8 @@ body {
 .a-propos-entete { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .a-propos-entete h2 { flex: 1; margin: 0; font-size: 1.4rem; }
 .a-propos-fermer {
-    width: 34px;
-    height: 34px;
+    width: 44px;
+    height: 44px;
     border: 1px solid var(--bordure);
     border-radius: 6px;
     background: none;
@@ -288,7 +290,8 @@ body {
     line-height: 1;
     cursor: pointer;
 }
-.a-propos-fermer:hover, .a-propos-fermer:focus-visible { border-color: var(--ok); outline: none; }
+.a-propos-fermer:hover, .a-propos-fermer:focus-visible { border-color: var(--ok); }
+.a-propos-fermer:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 .a-propos .a-propos-liens { margin: 18px 0 0; }
 
 /* ===== L'en-tête sur ordinateur : trois colonnes, la zone affichée au milieu exact =====
@@ -368,7 +371,7 @@ body {
     transition: opacity 0.2s, background 0.2s;
 }
 /* Une zone de toucher plus large que le rond, pour le doigt */
-.info::before { content: ''; position: absolute; inset: -9px; }
+.info::before { content: ''; position: absolute; inset: -12px; } /* 20 px + 2 × 12 = 44 px */
 .info:hover, .info:focus-visible, .info[aria-expanded='true'] { opacity: 1; background: color-mix(in srgb, var(--texte) 18%, transparent); }
 .info:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 
@@ -396,10 +399,10 @@ body {
 
 /* ========== La semaine du sol : humidité et températures (graphiques.js) ========== */
 .graphe { display: block; width: 100%; flex: 1 1 0; min-height: 96px; margin-top: 6px; }
-.graphe-legende { fill: var(--texte-doux); font-family: var(--mono); font-size: 9px; }
+.graphe-legende { fill: var(--texte-doux); font-family: var(--mono); font-size: 11px; }
 /* Le message d'attente ou de panne d'un graphique : plus grand, car le dessin est réduit à la taille de la tuile */
 .graphe-message { font-size: 14px; text-anchor: middle; }
-.graphe-chiffre { fill: var(--texte); font-family: var(--mono); font-size: 8.5px; }
+.graphe-chiffre { fill: var(--texte); font-family: var(--mono); font-size: 10.5px; }
 .graphe-chiffre-doux { fill: var(--texte-doux); }
 
 #legende-semaine { min-height: 1.2em; } /* la place est réservée avant que la légende arrive */
@@ -422,7 +425,7 @@ body {
     filter: drop-shadow(0 0 5px color-mix(in srgb, var(--teinte) 55%, transparent));
 }
 .anneau-bout { fill: var(--tuile); stroke: var(--teinte); stroke-width: 3; }
-.anneau-etat { fill: var(--teinte, var(--texte)); font-family: var(--mono); font-size: 11px; font-weight: 500; }
+.anneau-etat { fill: var(--teinte, var(--texte)); font-family: var(--mono); font-size: 13px; font-weight: 500; }
 .anneau-centre { fill: var(--texte); }
 
 /* La température : l'anneau éteint, la plage de la semaine allumée, un trait fin pour aujourd'hui */
@@ -487,7 +490,7 @@ body {
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .meteo { --teinte: var(--unknown); min-width: 0; }
 .meteo-valeur { margin: 2px 0 0; text-align: center; font-size: 1.3rem; font-weight: 700; line-height: 1.15; white-space: nowrap; }
-.meteo-niveau { margin: 0; text-align: center; font-family: var(--mono); font-size: 0.72rem; color: var(--teinte); }
+.meteo-niveau { margin: 0; text-align: center; font-family: var(--mono); font-size: 0.8rem; color: var(--teinte); }
 
 /* ---------- Le soleil : --force va de 0 (UV nul) à 1 (UV 11) ---------- */
 .tuile-uv {
@@ -615,7 +618,7 @@ body {
 .aiguille-queue { fill: #66635a; }
 .vent-axe { fill: var(--teinte); stroke: var(--fond); stroke-width: 1.5; }
 .rafales { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 3px 10px; margin: 8px 0 0; }
-.rafales dd { display: flex; align-items: center; gap: 8px; margin: 0; font-family: var(--mono); font-size: 0.75rem; white-space: nowrap; }
+.rafales dd { display: flex; align-items: center; gap: 8px; margin: 0; font-family: var(--mono); font-size: 0.8rem; white-space: nowrap; }
 .barre-rafale { display: block; width: calc(var(--rafale) * 55%); min-width: 3px; height: 7px; border-radius: 2px; background: var(--teinte); transition: width 0.8s; }
 .barre-rafale-max { width: calc(var(--rafale-max) * 55%); opacity: 0.6; }
 
@@ -750,7 +753,8 @@ body {
 .fiche[data-etat="dry"] { --couleur-etat: var(--dry); }
 .fiche[data-etat="wet"] { --couleur-etat: var(--wet); }
 
-.fiche:hover, .fiche.est-focus, .fiche:focus-visible { outline: none; border-color: var(--couleur-etat); }
+.fiche:hover, .fiche.est-focus, .fiche:focus-visible { border-color: var(--couleur-etat); }
+.fiche:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; }
 
 /* La vignette : la silhouette de l'espèce, la même que sur l'île SVG */
 .fiche-vignette { flex: none; width: 44px; height: 48px; }
@@ -760,7 +764,7 @@ body {
 /* Le détail (espèce, zone, jauge) est dans la vue plante : la fiche reste courte */
 .fiche-numero, .fiche-espece, .fiche-latin, .fiche .jauge, .fiche-zone { display: none; }
 
-.fiche-badge, .vp-badge { font-family: var(--mono); font-size: 0.72rem; color: var(--couleur-etat); white-space: nowrap; }
+.fiche-badge, .vp-badge { font-family: var(--mono); font-size: 0.8rem; color: var(--couleur-etat); white-space: nowrap; }
 
 /* ========== L'île ========== */
 .planche-ile {
@@ -795,7 +799,7 @@ body {
     white-space: nowrap;
     transform: translate(-50%, calc(-100% - 8px)); /* centrée, juste au-dessus du point visé */
 }
-.info-survol small { display: block; font-family: var(--mono); font-size: 0.7rem; font-weight: 400; color: var(--couleur-etat); }
+.info-survol small { display: block; font-family: var(--mono); font-size: 0.8rem; font-weight: 400; color: var(--couleur-etat); }
 .info-survol[data-etat="ok"] { --couleur-etat: var(--ok); }
 .info-survol[data-etat="dry"] { --couleur-etat: var(--dry); }
 .info-survol[data-etat="wet"] { --couleur-etat: var(--wet); }
@@ -911,7 +915,7 @@ body {
 .plant[data-etat="wet"] .gouttes { opacity: 1; }
 
 .numero circle { fill: var(--fond); stroke: var(--texte); stroke-width: 1.5; }
-.numero text { fill: var(--texte); font-family: var(--mono); font-size: 10px; }
+.numero text { fill: var(--texte); font-family: var(--mono); font-size: 12px; }
 .plant.est-focus .numero circle { fill: var(--accent); }
 
 /* ========== Le zoom sur une plante ========== */
@@ -1004,6 +1008,8 @@ body {
 }
 .vp-retour:hover { background: color-mix(in srgb, var(--foret) 75%, var(--ok)); }
 .vp-fleche:hover { background: var(--foret); }
+/* Le focus clavier des boutons ronds et des flèches : un contour, pas seulement un changement de fond */
+.fleche-zone:focus-visible, .vp-retour:focus-visible, .vp-fleche:focus-visible, .voir-mesures:focus-visible { outline: 2px solid var(--ok); outline-offset: 3px; }
 
 .vp-nom { margin: 2px 0 0; font-size: 1.6rem; font-weight: 700; line-height: 1.05; }
 .vp-latin { margin: 0 0 6px; font-style: italic; color: var(--texte-doux); }
@@ -1014,7 +1020,7 @@ body {
 .vp-mesures { display: grid; gap: 8px; align-self: center; }
 .vp-humidite { display: flex; align-items: baseline; gap: 10px; }
 .vp-valeur { font-size: 2.4rem; font-weight: 700; line-height: 1; color: var(--couleur-etat); }
-.vp-zone { margin: 0; font-family: var(--mono); font-size: 0.7rem; color: var(--texte-doux); }
+.vp-zone { margin: 0; font-family: var(--mono); font-size: 0.8rem; color: var(--texte-doux); }
 .vp-details { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
 .vp-details dd { margin: 2px 0 0; font-size: 1.1rem; font-weight: 700; }
 
@@ -1244,11 +1250,13 @@ body {
     background: rgba(25, 25, 25, 0.8); /* --fond, un peu transparent */
     color: var(--texte);
     font-family: var(--mono);
-    font-size: 0.8rem;
+    font-size: 0.95rem; /* lisible dehors, téléphone tendu */
     text-decoration: none;
 }
-.retour { top: 12px; left: 12px; }
-#statut { bottom: 24px; left: 50%; transform: translateX(-50%); margin: 0; white-space: nowrap; }
+/* La zone de toucher d'un doigt : 44 px de haut */
+.retour { top: 12px; left: 12px; display: inline-flex; align-items: center; min-height: 44px; }
+/* Le message peut être long (caméra refusée) : il passe à la ligne au lieu de déborder de l'écran */
+#statut { bottom: 24px; left: 50%; transform: translateX(-50%); margin: 0; width: max-content; max-width: calc(100% - 24px); text-align: center; border-radius: 18px; }
 #statut[hidden] { display: none; }
 
 /* Le cadre de visée : quatre coins au centre de l'écran tant qu'aucun tracker n'est vu.
