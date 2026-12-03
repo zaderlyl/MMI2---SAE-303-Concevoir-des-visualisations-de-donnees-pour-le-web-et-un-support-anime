@@ -89,7 +89,7 @@
         <!-- Colonne de gauche : la semaine du sol -->
         <div class="colonne colonne-gauche">
             <section class="tuile tuile-semaine">
-                <h2 class="tuile-titre">Humidité · 7 jours<button type="button" class="info" data-info="humidite-semaine" aria-label="Plus d'infos : Humidité · 7 jours" aria-haspopup="dialog">?</button></h2>
+                <h2 class="tuile-titre" aria-label="Humidité · 7 jours">Humidité · 7 jours<button type="button" class="info" data-info="humidite-semaine" aria-label="Plus d'infos : Humidité · 7 jours" aria-haspopup="dialog">?</button></h2>
                 <p class="grand-chiffre" id="humidite-semaine">—</p>
                 <p class="etiquette" id="tendance"></p>
                 <svg id="anneau-humidite" class="graphe" viewBox="0 0 220 150" role="img" aria-label="Anneau de l'humidité du sol : la mesure du moment, la zone idéale marquée dessus, et l'état des 7 derniers jours dessous"></svg>
@@ -97,7 +97,7 @@
             </section>
 
             <section class="tuile tuile-temperature">
-                <h2 class="tuile-titre terre"><img class="picto-titre" src="assets/low-poly/picto-temperature.svg" alt="">Température du sol<button type="button" class="info" data-info="temperature" aria-label="Plus d'infos : Température du sol" aria-haspopup="dialog">?</button></h2>
+                <h2 class="tuile-titre terre" aria-label="Température du sol"><img class="picto-titre" src="assets/low-poly/picto-temperature.svg" alt="">Température du sol<button type="button" class="info" data-info="temperature" aria-label="Plus d'infos : Température du sol" aria-haspopup="dialog">?</button></h2>
                 <p class="grand-chiffre" id="temperature">—</p>
                 <p class="etiquette temp-verdict" id="temp-verdict"></p>
                 <svg id="anneau-temperature" class="graphe" viewBox="0 0 220 150" role="img" aria-label="Anneau de la température du sol de 0 à 32 degrés : la plage des 7 derniers jours allumée, et un point sur la mesure du moment"></svg>
@@ -161,7 +161,7 @@
         <!-- Colonne de droite : le sol maintenant, puis la météo -->
         <div class="colonne colonne-droite">
             <section class="tuile tuile-jauge">
-                <h2 class="tuile-titre"><img class="picto-titre" src="assets/low-poly/picto-humidite.svg" alt="">Humidité du sol<button type="button" class="info" data-info="humidite" aria-label="Plus d'infos : Humidité du sol" aria-haspopup="dialog">?</button></h2>
+                <h2 class="tuile-titre" aria-label="Humidité du sol"><img class="picto-titre" src="assets/low-poly/picto-humidite.svg" alt="">Humidité du sol<button type="button" class="info" data-info="humidite" aria-label="Plus d'infos : Humidité du sol" aria-haspopup="dialog">?</button></h2>
                 <div class="sol-corps">
                     <svg id="goutte-sol" viewBox="0 0 150 150" role="img" aria-label="Humidité du sol"></svg>
                     <div>
@@ -173,14 +173,14 @@
 
             <div class="duo">
                 <section class="tuile meteo tuile-uv" data-niveau="inconnu">
-                    <h2 class="tuile-titre terre">Indice UV<button type="button" class="info" data-info="uv" aria-label="Plus d'infos : Indice UV" aria-haspopup="dialog">?</button></h2>
+                    <h2 class="tuile-titre terre" aria-label="Indice UV">Indice UV<button type="button" class="info" data-info="uv" aria-label="Plus d'infos : Indice UV" aria-haspopup="dialog">?</button></h2>
                     <svg id="soleil" viewBox="-54 -54 108 108" aria-hidden="true"></svg>
                     <p class="meteo-valeur" id="uv-valeur">—</p>
                     <p class="meteo-niveau" id="uv-niveau">Lecture…</p>
                 </section>
 
                 <section class="tuile meteo tuile-pluie" data-niveau="inconnu">
-                    <h2 class="tuile-titre">Météo<button type="button" class="info" data-info="meteo" aria-label="Plus d'infos : Météo" aria-haspopup="dialog">?</button></h2>
+                    <h2 class="tuile-titre" aria-label="Météo">Météo<button type="button" class="info" data-info="meteo" aria-label="Plus d'infos : Météo" aria-haspopup="dialog">?</button></h2>
                     <svg id="nuage" viewBox="0 0 100 84" aria-hidden="true"></svg>
                     <div class="intensite" aria-hidden="true"><span></span><span></span><span></span></div>
                     <p class="meteo-valeur" id="pluie-intensite">—</p>
@@ -193,7 +193,7 @@
             </div>
 
             <section class="tuile meteo tuile-vent" data-niveau="inconnu">
-                <h2 class="tuile-titre terre">Vent<button type="button" class="info" data-info="vent" aria-label="Plus d'infos : Vent" aria-haspopup="dialog">?</button></h2>
+                <h2 class="tuile-titre terre" aria-label="Vent">Vent<button type="button" class="info" data-info="vent" aria-label="Plus d'infos : Vent" aria-haspopup="dialog">?</button></h2>
                 <div class="vent-corps">
                     <div class="vent-contenu">
                         <svg id="boussole" viewBox="-62 -62 124 124" aria-hidden="true"></svg>
