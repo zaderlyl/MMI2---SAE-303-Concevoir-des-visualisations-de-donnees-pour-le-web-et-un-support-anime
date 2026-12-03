@@ -408,49 +408,35 @@ body {
 #legende-semaine { min-height: 1.2em; } /* la place est réservée avant que la légende arrive */
 .zone-limite { stroke: var(--texte); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.7; }
 
-/* ---------- Les anneaux (graphiques.js) : un tour complet, la valeur du moment dessus ---------- */
-.courbe-ok { --teinte: var(--ok); }
-.courbe-dry { --teinte: var(--dry); }
-.courbe-wet { --teinte: var(--wet); }
-.anneau-piste { fill: none; stroke: color-mix(in srgb, var(--texte) 9%, transparent); stroke-width: 12; }
-/* La zone idéale : une bande claire posée sur la piste, ses bornes écrites à l'extérieur */
-.anneau-zone { fill: none; stroke: color-mix(in srgb, var(--ok) 28%, transparent); stroke-width: 12; }
-.anneau-zone-texte { fill: color-mix(in srgb, var(--ok) 75%, var(--texte-doux)); }
-/* La valeur : l'arc de la couleur de l'état, une lueur, un bout rond qui porte la lumière */
-.anneau-arc {
-    fill: none;
-    stroke: var(--teinte);
-    stroke-width: 12;
-    stroke-linecap: round;
-    filter: drop-shadow(0 0 5px color-mix(in srgb, var(--teinte) 55%, transparent));
-}
-.anneau-bout { fill: var(--tuile); stroke: var(--teinte); stroke-width: 3; }
-.anneau-etat { fill: var(--teinte, var(--texte)); font-family: var(--mono); font-size: 13px; font-weight: 500; }
-.anneau-centre { fill: var(--texte); }
+/* ---------- Les graphiques de la semaine (graphiques.js) : barres d'humidité et thermomètre ---------- */
+.graphe-axe { stroke: var(--texte); stroke-width: 1; opacity: 0.12; }
+.repere-maintenant { fill: var(--texte); }
 
-/* La température : l'anneau éteint, la plage de la semaine allumée, un trait fin pour aujourd'hui */
-.anneau-morceau { fill: none; stroke-width: 12; stroke-linecap: butt; }
-.anneau-morceau-rond { stroke-linecap: round; }
-.anneau-fond-temperature { opacity: 0.2; }
-.anneau-plage-semaine { filter: drop-shadow(0 0 4px rgb(255 255 255 / 0.18)); }
-.anneau-plage-jour { fill: none; stroke: var(--texte); stroke-width: 3; stroke-linecap: round; opacity: 0.6; }
-.anneau-halo { fill: var(--texte); opacity: 0.22; }
-.anneau-maintenant-point { fill: var(--texte); stroke: var(--tuile); stroke-width: 3; }
+/* L'humidité : une barre par jour, la zone idéale en bande derrière, aujourd'hui entouré */
+.semaine-zone { fill: color-mix(in srgb, var(--ok) 22%, transparent); }
+.semaine-zone-texte { fill: color-mix(in srgb, var(--ok) 75%, var(--texte-doux)); }
+.semaine-barre-vide { fill: none; stroke: var(--texte-doux); stroke-width: 1; stroke-dasharray: 2 2; }
+.semaine-jour.aujourdhui .semaine-barre { stroke: var(--texte); stroke-width: 1.5; }
+.semaine-jour.aujourdhui .graphe-legende { fill: var(--texte); }
+.semaine-jour:hover .semaine-barre { filter: brightness(1.25); }
 
-/* La rangée des 7 jours : un point par jour, aujourd'hui plus grand et entouré */
-.anneau-point-vide { stroke: var(--texte-doux); stroke-width: 1; stroke-dasharray: 2 2; }
-.anneau-jour.aujourdhui .anneau-point { stroke: var(--texte); stroke-width: 1.5; }
-.anneau-jour.aujourdhui .graphe-legende { fill: var(--texte); }
-.anneau-jour:hover .anneau-point { filter: brightness(1.25); }
+/* La température : le tube éteint, le liquide de la couleur du moment, deux facettes pour le relief */
+.thermo-vide { fill: color-mix(in srgb, var(--texte) 9%, transparent); stroke: color-mix(in srgb, var(--texte) 22%, transparent); stroke-width: 1; }
+.thermo-facette-claire { fill: #fff; opacity: 0.2; }
+.thermo-facette-sombre { fill: #000; opacity: 0.18; }
+.thermo-jour-vide { fill: none; stroke: var(--texte-doux); stroke-width: 1; stroke-dasharray: 2 2; }
+.thermo-jour.aujourdhui .thermo-barre { stroke: var(--texte); stroke-width: 1.5; }
+.thermo-jour.aujourdhui .graphe-legende { fill: var(--texte); }
+.thermo-jour:hover .thermo-barre { filter: brightness(1.25); }
 
-/* L'entrée (seulement quand les valeurs changent, graphiques.js) : l'anneau se remplit, les jours arrivent un à un */
-.graphe-entre .anneau-arc { stroke-dasharray: 1; animation: tracer 1.1s cubic-bezier(0.6, 0, 0.2, 1) both; }
-.graphe-entre :is(.anneau-bout, .anneau-etat, .anneau-maintenant, .anneau-plage-jour) { animation: apparaitre-doux 0.5s 0.8s both; }
-.graphe-entre .anneau-plage-semaine { animation: apparaitre-doux 0.8s 0.2s both; }
-.graphe-entre .anneau-point { animation: apparaitre-doux 0.4s calc(0.5s + var(--i) * 80ms) both; }
-@keyframes tracer {
-    from { stroke-dashoffset: 1; }
-    to { stroke-dashoffset: 0; }
+/* L'entrée (seulement quand les valeurs changent, graphiques.js) : les barres et le liquide montent, les jours arrivent un à un */
+.graphe-entre :is(.semaine-barre, .thermo-colonne) { transform-box: fill-box; transform-origin: bottom; }
+.graphe-entre .semaine-barre { animation: monter 0.7s calc(var(--i) * 80ms) cubic-bezier(0.6, 0, 0.2, 1) both; }
+.graphe-entre .thermo-colonne { animation: monter 0.9s cubic-bezier(0.6, 0, 0.2, 1) both; }
+.graphe-entre :is(.semaine-jour .graphe-chiffre, .thermo-barre) { animation: apparaitre-doux 0.5s calc(0.4s + var(--i) * 80ms) both; }
+.graphe-entre .repere-maintenant { animation: apparaitre-doux 0.5s 0.9s both; }
+@keyframes monter {
+    from { transform: scaleY(0); }
 }
 @keyframes apparaitre-doux {
     from { opacity: 0; }

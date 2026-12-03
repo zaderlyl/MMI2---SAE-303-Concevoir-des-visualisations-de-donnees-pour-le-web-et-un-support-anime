@@ -1,4 +1,4 @@
-// Les graphiques du sol, dessinés en SVG : la goutte d'humidité, les anneaux de l'humidité et de la température.
+// Les graphiques du sol, dessinés en SVG : la goutte d'humidité, les barres de la semaine et le thermomètre.
 // creerElement vient de ile.js : il crée un élément SVG avec ses attributs.
 
 function limiter(valeur, min, max) {
@@ -97,8 +97,20 @@ function dessinerGoutte(svg, mesure, zone) {
     svg.setAttribute('aria-label', 'Humidité du sol : ' + (valeur === null ? 'pas de mesure' : texte));
 }
 
-// ---------- Les deux anneaux de la semaine : la mesure du moment, située sur un tour complet ----------
-// L'humidité y montre sa zone idéale, la température la plage de la semaine. Le low-poly reste à l'île et aux pictos.
+// ---------- Les deux graphiques de la colonne de gauche ----------
+// L'humidité : une barre par jour sur une échelle écrite, la zone idéale en bande derrière, la mesure du moment en repère.
+// La température : un thermomètre pour le moment, et la plage de chaque jour sur la même échelle (0 à 32 °C).
+// Le viewBox fait 220 de large ; sa hauteur épouse la place de la tuile.
+
+const MARGE_HAUT = 14; // au-dessus du tracé : la place des chiffres posés sur les barres
+const RANGEE_JOURS = 20; // sous le tracé de l'humidité : l'initiale de chaque jour
+
+// Le texte d'un SVG s'écrit centré (texteSvg) ; celui-ci s'arrête à x, pour les graduations à gauche d'un tracé
+function texteSvgADroite(x, y, classe, contenu) {
+    const texte = texteSvg(x, y, classe, contenu);
+    texte.setAttribute('text-anchor', 'end');
+    return texte;
+}
 
 // La hauteur du viewBox (large de 220) qui épouse la place laissée au graphique, pour la remplir sans déformer
 function hauteurDuGraphe(svg, minimum) {
@@ -136,108 +148,80 @@ function grapheVide(svg, hauteur, jours) {
         jours === undefined ? 'Lecture de l\'historique…' : 'Historique indisponible'));
 }
 
-// La géométrie d'un anneau : centre, rayon, un point et un morceau d'arc pour une part de 0 à 1.
-// Une part se lit comme sur une montre : 0 en haut, puis dans le sens des aiguilles.
-// Sous l'anneau, 26 unités sont gardées pour la rangée des 7 jours.
-const RANGEE_JOURS = 26;
+// ---------- L'humidité de la semaine : une barre par jour, de la couleur de son état ----------
+// La zone idéale est une bande derrière les barres, ses bornes écrites à gauche. Le chiffre du jour est posé sur
+// sa barre, et un repère à droite de la dernière barre marque la mesure du moment.
 
-function geometrieAnneau(hauteur) {
-    const rayon = Math.max(30, Math.min(64, (hauteur - RANGEE_JOURS) / 2 - 18));
-    const centre = { x: 110, y: (hauteur - RANGEE_JOURS) / 2 + 3 };
-    const point = (part, r = rayon) => {
-        const angle = (limiter(part, 0, 1) * 360 - 90) * Math.PI / 180;
-        return [centre.x + r * Math.cos(angle), centre.y + r * Math.sin(angle)];
-    };
-    const arc = (debut, fin, r = rayon) => {
-        const bout = Math.min(fin, debut + 0.9999); // un tour complet ne se dessine pas en un seul arc
-        const [a, b] = [point(debut, r), point(bout, r)];
-        return 'M' + a[0] + ' ' + a[1] + ' A' + r + ' ' + r + ' 0 ' + (bout - debut > 0.5 ? 1 : 0) + ' 1 ' + b[0] + ' ' + b[1];
-    };
-    return { rayon, centre, point, arc };
-}
+const LIBELLE_ETAT = { ok: 'dans la zone', dry: 'trop sec', wet: 'trop humide', unknown: 'état inconnu' };
 
-// La rangée des jours sous l'anneau : un point par jour, aujourd'hui plus grand, l'initiale dessous.
-// couleurDe(jour) donne la couleur du point (ou null pour un jour sans mesure : le point reste vide).
-function rangeeDesJours(jours, hauteur, couleurDe, texteDe) {
-    const pas = 24;
-    return jours.map((jour, i) => {
-        const aujourdhui = i === jours.length - 1;
-        const px = 110 + (i - (jours.length - 1) / 2) * pas;
-        const couleur = couleurDe(jour);
-        const groupe = creerElement('g', { class: 'anneau-jour' + (aujourdhui ? ' aujourdhui' : ''), style: '--i: ' + i });
-        groupe.append(
-            creerElement('circle', {
-                class: couleur ? 'anneau-point' : 'anneau-point anneau-point-vide', cx: px, cy: hauteur - 15,
-                r: aujourdhui ? 5.2 : 3.8, fill: couleur || 'none',
-            }),
-            texteSvg(px, hauteur - 2, 'graphe-legende', initialeDuJour(jour.t)),
-        );
-        ajouterBulle(groupe, nomDuJour(jour.t) + ' : ' + texteDe(jour));
-        return groupe;
-    });
-}
-
-// ---------- L'humidité : un anneau qui se remplit jusqu'à la mesure du moment, la zone idéale marquée dessus ----------
-// Au centre, l'état en toutes lettres ; dessous, les 7 jours, chacun de la couleur de son état.
-
-function dessinerAnneauHumidite(svg, jours, zone, actuelle) {
+function dessinerSemaineHumidite(svg, jours, zone, actuelle) {
     const hauteur = hauteurDuGraphe(svg, 150);
     const releves = (jours || []).filter((jour) => jour.v !== null);
-    // La valeur de l'anneau : la mesure du moment, ou à défaut la moyenne du dernier jour mesuré
-    const valeur = actuelle !== null && actuelle !== undefined ? actuelle
-        : releves.length ? releves[releves.length - 1].v : null;
-    if (valeur === null) {
+    if (releves.length === 0) {
         grapheVide(svg, hauteur, jours);
         return '';
     }
+    const maintenant = actuelle !== null && actuelle !== undefined;
     const avecZone = zone && zone.min !== null && zone.max !== null;
-    if (!preparerDessin(svg, (jours || []).map((jour) => jour.v), [valeur, avecZone ? [zone.min, zone.max] : null], hauteur)) {
-        return svg.legendeAnneau;
+    if (!preparerDessin(svg, jours.map((jour) => jour.v), [maintenant ? actuelle : null, avecZone ? [zone.min, zone.max] : null], hauteur)) {
+        return svg.legende;
     }
 
-    // Le tour complet vaut un plafond qui dépasse la zone et les mesures, arrondi à 5 %
-    const plafond = Math.ceil(Math.max(10, valeur * 1.3, ...releves.map((jour) => jour.v * 1.15),
-        avecZone ? zone.max * 1.25 : 0) / 5) * 5;
-    const part = (v) => v / plafond;
-    const { rayon, centre, point, arc } = geometrieAnneau(hauteur);
-    const etat = etatSelonZone(valeur, zone);
-    const dessin = [creerElement('circle', { class: 'anneau-piste', cx: centre.x, cy: centre.y, r: rayon })];
+    // L'échelle va de 0 jusqu'à un plafond qui dépasse la zone et les mesures, arrondi à 5 %
+    const plafond = Math.min(100, Math.ceil(Math.max(10, maintenant ? actuelle * 1.15 : 0,
+        ...releves.map((jour) => jour.v * 1.15), avecZone ? zone.max * 1.25 : 0) / 5) * 5);
+    const [gauche, droite] = [34, 214];
+    const bas = hauteur - RANGEE_JOURS;
+    const y = (valeur) => bas - limiter(valeur / plafond, 0, 1) * (bas - MARGE_HAUT);
+    const pas = (droite - gauche) / jours.length;
+    const largeur = Math.min(16, pas * 0.6);
+    const dessin = [];
 
-    // La zone idéale : une bande claire posée sur la piste, ses bornes écrites juste à l'extérieur
+    // La zone idéale : une bande claire, ses deux bornes écrites à gauche
     if (avecZone) {
-        dessin.push(creerElement('path', { class: 'anneau-zone', d: arc(part(zone.min), part(zone.max)) }));
-        for (const limite of [zone.min, zone.max]) {
-            const [lx, ly] = point(part(limite), rayon + 14);
-            dessin.push(texteSvg(lx, ly + 3, 'graphe-legende anneau-zone-texte', limite + ''));
+        const [hautZone, basZone] = [y(zone.max), y(zone.min)];
+        const bande = creerElement('rect', { class: 'semaine-zone', x: gauche, y: hautZone, width: droite - gauche, height: basZone - hautZone });
+        ajouterBulle(bande, 'Zone idéale : ' + zone.min + ' à ' + zone.max + ' %');
+        dessin.push(bande,
+            texteSvgADroite(gauche - 6, hautZone + 4, 'graphe-legende semaine-zone-texte', zone.max + ''),
+            texteSvgADroite(gauche - 6, basZone + 4, 'graphe-legende semaine-zone-texte', zone.min + ''));
+    }
+    dessin.push(creerElement('line', { class: 'graphe-axe', x1: gauche, x2: droite, y1: bas, y2: bas }));
+
+    // Un jour : sa barre (un trait pointillé s'il n'y a pas de mesure), son chiffre au-dessus, son initiale dessous
+    jours.forEach((jour, i) => {
+        const aujourdhui = i === jours.length - 1;
+        const centre = gauche + pas * (i + 0.5);
+        const groupe = creerElement('g', { class: 'semaine-jour' + (aujourdhui ? ' aujourdhui' : ''), style: '--i: ' + i });
+        if (jour.v === null) {
+            groupe.append(creerElement('rect', { class: 'semaine-barre-vide', x: centre - largeur / 2, y: bas - 6, width: largeur, height: 6, rx: 2 }));
+            ajouterBulle(groupe, nomDuJour(jour.t) + ' : pas de mesure');
+        } else {
+            const etat = etatSelonZone(jour.v, zone);
+            const sommet = y(jour.v);
+            groupe.append(
+                creerElement('rect', {
+                    class: 'semaine-barre', x: centre - largeur / 2, y: sommet, width: largeur,
+                    height: Math.max(2, bas - sommet), rx: 3, fill: 'var(--' + etat + ')',
+                }),
+                texteSvg(centre, sommet - 4, 'graphe-chiffre', Math.round(jour.v) + ''),
+            );
+            ajouterBulle(groupe, nomDuJour(jour.t) + ' : ' + enFrancais(jour.v) + ' %' + (avecZone ? ' (' + LIBELLE_ETAT[etat] + ')' : ''));
         }
-    }
-    // La valeur : l'arc de la couleur de l'état, un bout rond qui porte la lumière
-    const [vx, vy] = point(part(valeur));
-    const remplissage = creerElement('g', { class: 'anneau-valeur courbe-' + etat });
-    remplissage.append(
-        creerElement('path', { class: 'anneau-arc', d: arc(0, part(valeur)), pathLength: 1 }),
-        creerElement('circle', { class: 'anneau-bout', cx: vx, cy: vy, r: 4.5 }),
-    );
-    dessin.push(remplissage);
+        groupe.append(texteSvg(centre, hauteur - 4, 'graphe-legende', initialeDuJour(jour.t)));
+        dessin.push(groupe);
+    });
 
-    // Au centre : l'état en toutes lettres, puis les bornes de la zone
-    const libelle = { ok: avecZone ? 'dans la zone' : 'sol correct', dry: 'trop sec', wet: 'trop humide' }[etat];
-    dessin.push(
-        texteSvg(centre.x, centre.y + 1, 'anneau-etat courbe-' + etat, libelle),
-        texteSvg(centre.x, centre.y + 14, 'graphe-legende', avecZone ? 'idéal ' + zone.min + ' à ' + zone.max + ' %' : ''),
-    );
-
-    if (jours && jours.length) {
-        dessin.push(...rangeeDesJours(jours, hauteur,
-            (jour) => (jour.v === null ? null : 'var(--' + etatSelonZone(jour.v, zone) + ')'),
-            (jour) => (jour.v === null ? 'pas de mesure' : enFrancais(jour.v) + ' %')));
+    // Maintenant : une flèche à droite de la dernière barre, à la hauteur de la mesure du moment
+    if (maintenant) {
+        const repere = creerPolygone([[droite - 4.5, y(actuelle)], [droite + 0.5, y(actuelle) - 4], [droite + 0.5, y(actuelle) + 4]], 'repere-maintenant');
+        ajouterBulle(repere, 'Maintenant : ' + enFrancais(actuelle) + ' %');
+        dessin.push(repere);
     }
+
     svg.replaceChildren(...dessin);
-    svg.legendeAnneau = releves.length > 1
-        ? '7 derniers jours : ' + enFrancais(Math.min(...releves.map((j) => j.v))) + ' à '
-            + enFrancais(Math.max(...releves.map((j) => j.v))) + ' %'
-        : '';
-    return svg.legendeAnneau;
+    svg.legende = avecZone ? 'Zone idéale : ' + zone.min + ' à ' + zone.max + ' %' : '';
+    return svg.legende;
 }
 
 // "↓ 0,8 pt en 7 jours" : la différence entre le premier et le dernier jour mesurés
@@ -268,26 +252,15 @@ function couleurTemperature(degres) {
     return 'rgb(' + c0.map((canal, k) => Math.round(canal + (c1[k] - canal) * part)) + ')';
 }
 
-// ---------- La température : un anneau gradué de 0 à 32 °C, la plage de la semaine allumée, un point pour maintenant ----------
-// L'échelle est fixe (la même pour toutes les zones) : on voit tout de suite que ce sol est frais, pas seulement
-// où il se situe dans sa propre semaine. Les couleurs sont celles de la vraie échelle de température.
+// ---------- La température : un thermomètre pour maintenant, la plage de chaque jour à côté ----------
+// L'échelle est fixe, de 0 à 32 °C (la même pour toutes les zones) : on voit tout de suite que ce sol est frais, pas
+// seulement où il se situe dans sa propre semaine. Le thermomètre prend la couleur de la température du moment ;
+// chaque jour est une barre du plus froid au plus chaud, colorée par la même échelle.
 
-const TEMPERATURE_MAX = 32; // le tour complet, en °C ; les repères de couleur vont de 0 à 32
+const TEMPERATURE_MAX = 32; // le haut de l'échelle, en °C ; les repères de couleur vont de 0 à 32
+const GRADUATIONS = [0, 8, 16, 24, 32];
 
-// Un morceau de l'anneau découpé en petits arcs, chacun de la couleur de ses degrés (un dégradé SVG ne suit pas un cercle)
-function arcsDegrades(arc, debut, fin, classe) {
-    const nombre = Math.max(2, Math.ceil((fin - debut) * 72));
-    const morceaux = [];
-    for (let k = 0; k < nombre; k++) {
-        const [a, b] = [debut + (fin - debut) * k / nombre, debut + (fin - debut) * (k + 1) / nombre];
-        morceaux.push(creerElement('path', {
-            class: classe, d: arc(a, Math.min(fin, b + 0.003)), stroke: couleurTemperature(TEMPERATURE_MAX * (a + b) / 2),
-        }));
-    }
-    return morceaux;
-}
-
-function dessinerAnneauTemperature(svg, jours, actuelle) {
+function dessinerThermometre(svg, jours, actuelle) {
     const hauteur = hauteurDuGraphe(svg, 150);
     const estComplet = (jour) => jour.min !== null && jour.max !== null;
     const complets = (jours || []).filter(estComplet);
@@ -298,55 +271,89 @@ function dessinerAnneauTemperature(svg, jours, actuelle) {
     const maintenant = actuelle !== null && actuelle !== undefined;
     if (!preparerDessin(svg, complets.map((jour) => [jour.min, jour.max]), maintenant ? actuelle : null, hauteur)) return;
 
-    const part = (v) => limiter(v / TEMPERATURE_MAX, 0, 1);
-    const [froid, chaud] = [Math.min(...complets.map((j) => j.min)), Math.max(...complets.map((j) => j.max))];
-    const { rayon, centre, point, arc } = geometrieAnneau(hauteur);
+    const bas = hauteur - 34; // le 0 °C ; dessous, l'ampoule
+    const y = (degres) => bas - limiter(degres / TEMPERATURE_MAX, 0, 1) * (bas - MARGE_HAUT);
 
-    // Le fond : tout l'anneau, éteint ; puis la plage de la semaine, allumée
-    const dessin = [
-        creerElement('g', { class: 'anneau-fond-temperature' }),
-        creerElement('g', { class: 'anneau-plage-semaine' }),
-    ];
-    dessin[0].append(...arcsDegrades(arc, 0, 1, 'anneau-morceau'));
-    dessin[1].append(...arcsDegrades(arc, part(froid), Math.max(part(chaud), part(froid) + 0.015), 'anneau-morceau anneau-morceau-rond'));
-    ajouterBulle(dessin[1], 'Cette semaine : de ' + enFrancais(froid) + ' à ' + enFrancais(chaud) + ' °C');
-
-    // La plage d'aujourd'hui : un trait fin à l'intérieur de l'anneau
-    const aujourdhui = jours[jours.length - 1];
-    if (estComplet(aujourdhui)) {
-        const plage = creerElement('path', {
-            class: 'anneau-plage-jour',
-            d: arc(part(aujourdhui.min), Math.max(part(aujourdhui.max), part(aujourdhui.min) + 0.012), rayon - 13),
-        });
-        ajouterBulle(plage, 'Aujourd\'hui : de ' + enFrancais(aujourdhui.min) + ' à ' + enFrancais(aujourdhui.max) + ' °C');
-        dessin.push(plage);
+    // Le dégradé de l'échelle, posé sur la hauteur du tracé : une barre n'en montre que ses degrés
+    const degrade = creerElement('linearGradient', { id: 'degrade-temperature', gradientUnits: 'userSpaceOnUse', x1: 0, y1: bas, x2: 0, y2: MARGE_HAUT });
+    for (const [seuil, couleur] of COULEURS_TEMPERATURE) {
+        degrade.append(creerElement('stop', { offset: seuil / TEMPERATURE_MAX, 'stop-color': 'rgb(' + couleur + ')' }));
     }
 
-    // Maintenant : un point clair sur l'anneau, à la température du moment
-    if (maintenant) {
-        const [mx, my] = point(part(actuelle));
-        const repere = creerElement('g', { class: 'anneau-maintenant' });
-        repere.append(
-            creerElement('circle', { class: 'anneau-halo', cx: mx, cy: my, r: 10 }),
-            creerElement('circle', { class: 'anneau-maintenant-point', cx: mx, cy: my, r: 5.5 }),
+    // Le tube (coins coupés en haut) et l'ampoule (un octogone), à gauche
+    const [tubeGauche, tubeDroite, milieu] = [26, 50, 38];
+    const contourTube = [[tubeGauche, MARGE_HAUT + 6], [tubeGauche + 6, MARGE_HAUT], [tubeDroite - 6, MARGE_HAUT],
+        [tubeDroite, MARGE_HAUT + 6], [tubeDroite, bas + 4], [tubeGauche, bas + 4]];
+    const centreAmpoule = [milieu, bas + 12];
+    const ampoule = Array.from({ length: 8 }, (_, k) => {
+        const angle = (k * 45 + 22.5) * Math.PI / 180;
+        return [centreAmpoule[0] + 13 * Math.cos(angle), centreAmpoule[1] + 13 * Math.sin(angle)];
+    });
+    const decoupe = creerElement('clipPath', { id: 'decoupe-thermometre' });
+    decoupe.append(creerPolygone(contourTube, ''));
+    const defs = creerElement('defs');
+    defs.append(degrade, decoupe);
+
+    const dessin = [defs, creerPolygone(contourTube, 'thermo-vide'), creerPolygone(ampoule, 'thermo-vide')];
+
+    // La graduation : une ligne et sa valeur tous les 8 °C
+    for (const degres of GRADUATIONS) {
+        dessin.push(
+            creerElement('line', { class: 'graphe-axe', x1: 88, x2: 214, y1: y(degres), y2: y(degres) }),
+            texteSvgADroite(82, y(degres) + 4, 'graphe-legende', degres + '°'),
         );
-        ajouterBulle(repere, 'Maintenant : ' + enFrancais(actuelle) + ' °C');
-        dessin.push(repere);
     }
 
-    // Au centre : la plage de la semaine
-    dessin.push(
-        texteSvg(centre.x, centre.y + 1, 'anneau-etat anneau-centre', enFrancais(froid) + '° – ' + enFrancais(chaud) + '°'),
-        texteSvg(centre.x, centre.y + 14, 'graphe-legende', 'sur 7 jours'),
-    );
+    // Le liquide : de la couleur de la température du moment, deux facettes pour le relief, et une flèche au niveau
+    if (maintenant) {
+        const [couleur, niveau] = [couleurTemperature(actuelle), y(actuelle)];
+        const colonne = creerElement('g', { class: 'thermo-colonne' });
+        const rectangle = (classe, x, largeur) => creerElement('rect', { class: classe, x, y: niveau, width: largeur, height: bas + 4 - niveau });
+        colonne.append(
+            creerElement('rect', { x: tubeGauche, y: niveau, width: tubeDroite - tubeGauche, height: bas + 4 - niveau, fill: couleur }),
+            rectangle('thermo-facette-claire', tubeGauche, 7),
+            rectangle('thermo-facette-sombre', tubeDroite - 7, 7),
+        );
+        const tube = creerElement('g', { 'clip-path': 'url(#decoupe-thermometre)' });
+        tube.append(colonne);
+        const bulbe = creerPolygone(ampoule, 'thermo-bulbe');
+        bulbe.setAttribute('fill', couleur);
+        const repere = creerPolygone([[tubeDroite + 4, niveau], [tubeDroite + 10, niveau - 4], [tubeDroite + 10, niveau + 4]], 'repere-maintenant');
+        ajouterBulle(repere, 'Maintenant : ' + enFrancais(actuelle) + ' °C');
+        dessin.push(tube, bulbe,
+            creerPolygone([centreAmpoule, ampoule[4], ampoule[5]], 'thermo-facette-claire'),
+            creerPolygone([centreAmpoule, ampoule[0], ampoule[1]], 'thermo-facette-sombre'),
+            repere);
+    }
 
-    dessin.push(...rangeeDesJours(jours, hauteur,
-        (jour) => (estComplet(jour) ? couleurTemperature((jour.moy !== null && jour.moy !== undefined ? jour.moy : (jour.min + jour.max) / 2)) : null),
-        (jour) => (estComplet(jour) ? 'de ' + enFrancais(jour.min) + ' à ' + enFrancais(jour.max) + ' °C' : 'pas de mesure')));
+    // Un jour : une barre du plus froid au plus chaud (un point pointillé s'il n'y a pas de mesure), l'initiale dessous.
+    // Aujourd'hui porte ses deux valeurs écrites.
+    jours.forEach((jour, i) => {
+        const aujourdhui = i === jours.length - 1;
+        const centre = 96 + i * 18;
+        const groupe = creerElement('g', { class: 'thermo-jour' + (aujourdhui ? ' aujourdhui' : ''), style: '--i: ' + i });
+        if (estComplet(jour)) {
+            const [sommet, pied] = [y(jour.max), y(jour.min)];
+            const longueur = Math.max(8, pied - sommet);
+            const debut = (sommet + pied) / 2 - longueur / 2;
+            groupe.append(creerElement('rect', { class: 'thermo-barre', x: centre - 4.5, y: debut, width: 9, height: longueur, rx: 4.5, fill: 'url(#degrade-temperature)' }));
+            if (aujourdhui) {
+                groupe.append(texteSvg(centre, debut - 4, 'graphe-chiffre', Math.round(jour.max) + '°'));
+                if (debut + longueur + 11 < bas) groupe.append(texteSvg(centre, debut + longueur + 11, 'graphe-chiffre', Math.round(jour.min) + '°'));
+            }
+            ajouterBulle(groupe, nomDuJour(jour.t) + ' : de ' + enFrancais(jour.min) + ' à ' + enFrancais(jour.max) + ' °C');
+        } else {
+            groupe.append(creerElement('circle', { class: 'thermo-jour-vide', cx: centre, cy: bas - 4, r: 3 }));
+            ajouterBulle(groupe, nomDuJour(jour.t) + ' : pas de mesure');
+        }
+        groupe.append(texteSvg(centre, bas + 14, 'graphe-legende', initialeDuJour(jour.t)));
+        dessin.push(groupe);
+    });
+
     svg.replaceChildren(...dessin);
 }
 
-// ---------- La température du moment, située dans la semaine : une courte phrase au-dessus de l'anneau ----------
+// ---------- La température du moment, située dans la semaine : une courte phrase au-dessus du thermomètre ----------
 
 // La référence : les jours d'avant aujourd'hui. null tant qu'on n'a pas de quoi comparer.
 function situerTemperature(jours, actuelle) {

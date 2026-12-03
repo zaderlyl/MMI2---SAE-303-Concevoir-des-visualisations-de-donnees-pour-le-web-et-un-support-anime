@@ -10,9 +10,9 @@ const elements = {
     temperature: document.querySelector('#temperature'),
     humiditeSemaine: document.querySelector('#humidite-semaine'),
     tendance: document.querySelector('#tendance'),
-    anneauHumidite: document.querySelector('#anneau-humidite'),
+    grapheSemaine: document.querySelector('#graphe-semaine'),
     legendeSemaine: document.querySelector('#legende-semaine'),
-    anneauTemperature: document.querySelector('#anneau-temperature'),
+    thermometre: document.querySelector('#thermometre'),
     tempVerdict: document.querySelector('#temp-verdict'),
     heure: document.querySelector('#heure'),
     ageMesure: document.querySelector('#age-mesure'),
@@ -351,7 +351,7 @@ function afficherMassif(vue) {
     elements.temperature.textContent = formaterValeur(temperature, 1);
     etatSemaine.humiditeActuelle = humidite ? humidite.v : null;
     etatSemaine.temperatureActuelle = temperature ? temperature.v : null;
-    majAnneaux();
+    majGraphiques();
 
     afficherFraicheur(humidite, plants.filter((plant) => plant.injoignable), vue);
     dessinerVueIle(plants, {
@@ -367,20 +367,20 @@ function afficherMassif(vue) {
 // La semaine vaut undefined tant qu'on lit, null si la lecture a échoué : les anneaux disent lequel.
 const etatSemaine = { humidite: undefined, temperature: undefined, zone: null, humiditeActuelle: null, temperatureActuelle: null };
 
-function majAnneaux() {
+function majGraphiques() {
     const etat = etatSemaine;
     const situation = situerTemperature(etat.temperature, etat.temperatureActuelle);
     elements.tempVerdict.dataset.situation = situation ? situation.classe : '';
     elements.tempVerdict.textContent = situation ? situation.verdict : '';
-    elements.legendeSemaine.textContent = dessinerAnneauHumidite(elements.anneauHumidite, etat.humidite, etat.zone, etat.humiditeActuelle);
-    dessinerAnneauTemperature(elements.anneauTemperature, etat.temperature, etat.temperatureActuelle);
+    elements.legendeSemaine.textContent = dessinerSemaineHumidite(elements.grapheSemaine, etat.humidite, etat.zone, etat.humiditeActuelle);
+    dessinerThermometre(elements.thermometre, etat.temperature, etat.temperatureActuelle);
 }
 
 function afficherSemaine(semaine, zone) {
     etatSemaine.humidite = semaine && semaine.humidite;
     etatSemaine.temperature = semaine && semaine.temperature;
     etatSemaine.zone = zone;
-    majAnneaux();
+    majGraphiques();
     elements.tendance.textContent = decrireTendance(semaine && semaine.humidite);
 }
 
